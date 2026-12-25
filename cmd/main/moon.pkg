@@ -1,0 +1,5 @@
+// import {
+//   "Steve-Strange/moonmjcf" @lib,
+// }
+
+pkgtype(kind: "executable")
