@@ -42,7 +42,7 @@ pub fn SourceSpan::new(String, Int32, Int32) -> Self
 pub fn SourceSpan::unknown() -> Self
 
 #derive(Eq, @debug.Debug)
-pub struct XmlAttr {
+pub(all) struct XmlAttr {
   name : String
   value : String
   span : SourceSpan

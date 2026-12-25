@@ -23,7 +23,7 @@ pub fn SourceSpan::format(self : SourceSpan) -> String {
 
 ///|
 #derive(Eq, Debug)
-pub struct XmlAttr {
+pub(all) struct XmlAttr {
   name : String
   value : String
   span : SourceSpan
