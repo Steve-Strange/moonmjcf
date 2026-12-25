@@ -8,13 +8,29 @@ import {
 }
 
 // Values
+pub fn actuator_forces(@model.MjModel, Array[Double]) -> Array[Double] raise
+
+pub fn forward_dynamics(@model.MjModel, @kinematics.MjData, Array[Double], ctrl? : Array[Double], qfrc_applied? : Array[Double]) -> Array[Double] raise
+
 pub fn gravity_forces(@model.MjModel, @kinematics.MjData) -> Array[Double] raise
 
+pub fn kinetic_energy(@model.MjModel, @kinematics.MjData, Array[Double]) -> Double raise
+
 pub fn mass_matrix(@model.MjModel, @kinematics.MjData) -> MassMatrix raise
+
+pub fn passive_forces(@model.MjModel, @kinematics.MjData, Array[Double]) -> Array[Double] raise
+
+pub fn potential_energy(@model.MjModel, @kinematics.MjData) -> Double
 
 pub fn rnea_bias(@model.MjModel, @kinematics.MjData, Array[Double]) -> Array[Double] raise
 
 pub fn rnea_inverse_dynamics(@model.MjModel, @kinematics.MjData, Array[Double], Array[Double]) -> Array[Double] raise
+
+pub fn solve_cholesky(MassMatrix, Array[Double]) -> Array[Double] raise
+
+pub fn step_euler(@model.MjModel, Array[Double], Array[Double], Double, ctrl? : Array[Double]) -> (Array[Double], Array[Double]) raise
+
+pub fn step_rk4(@model.MjModel, Array[Double], Array[Double], Double, ctrl? : Array[Double]) -> (Array[Double], Array[Double]) raise
 
 // Errors
 

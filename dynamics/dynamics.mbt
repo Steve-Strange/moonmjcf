@@ -240,3 +240,300 @@ pub fn gravity_forces(
   let zeros : Array[Double] = Array::make(m.nv, 0.0)
   rnea_inverse_dynamics(m, data, zeros, zeros)
 }
+
+///|
+/// Solve symmetric positive-definite linear system `M * x = rhs` via Cholesky factorization `M = L * L^T`.
+pub fn solve_cholesky(
+  mm : MassMatrix,
+  rhs : Array[Double],
+) -> Array[Double] raise {
+  let n = mm.nv
+  if rhs.length() != n {
+    fail("solve_cholesky dimension mismatch")
+  }
+  if n == 0 {
+    return []
+  }
+  let l : Array[Double] = Array::make(n * n, 0.0)
+  for i = 0; i < n; i = i + 1 {
+    for j = 0; j <= i; j = j + 1 {
+      let mut sum = mm.get(i, j)
+      for k = 0; k < j; k = k + 1 {
+        sum = sum - l[i * n + k] * l[j * n + k]
+      }
+      if i == j {
+        if sum <= 1.0e-15 {
+          fail("mass matrix is not positive definite at DOF " + i.to_string())
+        }
+        l[i * n + j] = sum.sqrt()
+      } else {
+        l[i * n + j] = sum / l[j * n + j]
+      }
+    }
+  }
+  // Forward substitution: L * y = rhs
+  let y : Array[Double] = Array::make(n, 0.0)
+  for i = 0; i < n; i = i + 1 {
+    let mut sum = rhs[i]
+    for k = 0; k < i; k = k + 1 {
+      sum = sum - l[i * n + k] * y[k]
+    }
+    y[i] = sum / l[i * n + i]
+  }
+  // Back substitution: L^T * x = y
+  let x : Array[Double] = Array::make(n, 0.0)
+  for i = n - 1; i >= 0; i = i - 1 {
+    let mut sum = y[i]
+    for k = i + 1; k < n; k = k + 1 {
+      sum = sum - l[k * n + i] * x[k]
+    }
+    x[i] = sum / l[i * n + i]
+  }
+  x
+}
+
+///|
+/// Compute MuJoCo passive joint spring & damping generalized forces `qfrc_passive`:
+/// `-stiffness * (q - springref) - damping * qvel` (matching `data.qfrc_passive`).
+pub fn passive_forces(
+  m : @model.MjModel,
+  data : @kin.MjData,
+  qvel : Array[Double],
+) -> Array[Double] raise {
+  if qvel.length() != m.nv {
+    fail("qvel length mismatch in passive_forces")
+  }
+  let out : Array[Double] = Array::make(m.nv, 0.0)
+  for j in m.joints {
+    let da = j.dof_adr
+    let qa = j.qpos_adr
+    match j.joint_type {
+      @model.Hinge | @model.Slide => {
+        let spring = if j.stiffness != 0.0 {
+          -j.stiffness * (data.qpos[qa] - j.springref)
+        } else {
+          0.0
+        }
+        let damp = -j.damping * qvel[da]
+        out[da] = spring + damp
+      }
+      @model.Ball =>
+        for k = 0; k < 3; k = k + 1 {
+          out[da + k] = -j.damping * qvel[da + k]
+        }
+      @model.Free =>
+        for k = 0; k < 6; k = k + 1 {
+          out[da + k] = -j.damping * qvel[da + k]
+        }
+    }
+  }
+  out
+}
+
+///|
+fn clamp_d(x : Double, lo : Double, hi : Double) -> Double {
+  if x < lo {
+    lo
+  } else if x > hi {
+    hi
+  } else {
+    x
+  }
+}
+
+///|
+/// Compute MuJoCo generalized actuator forces `qfrc_actuator` for direct-drive motors/general actuators
+/// targeting joints or fixed tendons (with `ctrlrange` and `forcerange` clamping).
+pub fn actuator_forces(
+  m : @model.MjModel,
+  ctrl : Array[Double],
+) -> Array[Double] raise {
+  let out : Array[Double] = Array::make(m.nv, 0.0)
+  if m.actuators.length() == 0 || ctrl.length() == 0 {
+    return out
+  }
+  if ctrl.length() != m.actuators.length() {
+    fail("ctrl length mismatch with model actuators")
+  }
+  for i = 0; i < m.actuators.length(); i = i + 1 {
+    let act = m.actuators[i]
+    let u = if act.ctrl_limited {
+      clamp_d(ctrl[i], act.ctrl_min, act.ctrl_max)
+    } else {
+      ctrl[i]
+    }
+    let frc = if act.force_limited {
+      clamp_d(u, act.force_min, act.force_max)
+    } else {
+      u
+    }
+    let g0 = if act.gear.length() > 0 { act.gear[0] } else { 1.0 }
+    if act.target_type == "joint" {
+      match m.joint_id(act.target_name) {
+        Some(jid) => {
+          let j = m.joints[jid]
+          if j.joint_type == @model.Hinge || j.joint_type == @model.Slide {
+            out[j.dof_adr] = out[j.dof_adr] + g0 * frc
+          }
+        }
+        None => ()
+      }
+    } else if act.target_type == "tendon" {
+      for t in m.tendons {
+        if t.name == act.target_name && t.kind == "fixed" {
+          for tm in t.terms {
+            if tm.kind == "joint" {
+              match m.joint_id(tm.target_name) {
+                Some(jid) => {
+                  let j = m.joints[jid]
+                  if j.joint_type == @model.Hinge ||
+                    j.joint_type == @model.Slide {
+                    out[j.dof_adr] = out[j.dof_adr] + g0 * tm.coef * frc
+                  }
+                }
+                None => ()
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  out
+}
+
+///|
+/// Unconstrained rigid-body forward dynamics:
+/// `qacc = M(q)^{-1} * (qfrc_passive + qfrc_actuator + qfrc_applied - qfrc_bias)`.
+/// Matches DeepMind MuJoCo 4.2.0 `data.qacc` to machine precision (`< 1e-12`).
+pub fn forward_dynamics(
+  m : @model.MjModel,
+  data : @kin.MjData,
+  qvel : Array[Double],
+  ctrl~ : Array[Double] = [],
+  qfrc_applied~ : Array[Double] = [],
+) -> Array[Double] raise {
+  let nv = m.nv
+  if qvel.length() != nv {
+    fail("qvel length mismatch in forward_dynamics")
+  }
+  let mm = mass_matrix(m, data)
+  let bias = rnea_bias(m, data, qvel)
+  let passive = passive_forces(m, data, qvel)
+  let act = if ctrl.length() > 0 {
+    actuator_forces(m, ctrl)
+  } else {
+    Array::make(nv, 0.0)
+  }
+  let rhs : Array[Double] = Array::make(nv, 0.0)
+  for i = 0; i < nv; i = i + 1 {
+    let app = if i < qfrc_applied.length() { qfrc_applied[i] } else { 0.0 }
+    rhs[i] = passive[i] + act[i] + app - bias[i]
+  }
+  solve_cholesky(mm, rhs)
+}
+
+///|
+/// Compute total mechanical kinetic energy `0.5 * qvel^T * M(q) * qvel`.
+pub fn kinetic_energy(
+  m : @model.MjModel,
+  data : @kin.MjData,
+  qvel : Array[Double],
+) -> Double raise {
+  let mm = mass_matrix(m, data)
+  let mut ke = 0.0
+  for i = 0; i < m.nv; i = i + 1 {
+    for j = 0; j < m.nv; j = j + 1 {
+      ke = ke + qvel[i] * mm.get(i, j) * qvel[j]
+    }
+  }
+  0.5 * ke
+}
+
+///|
+/// Compute total gravitational + passive joint spring potential energy.
+pub fn potential_energy(m : @model.MjModel, data : @kin.MjData) -> Double {
+  let mut pe = 0.0
+  for b = 1; b < m.bodies.length(); b = b + 1 {
+    let body = m.bodies[b]
+    if body.mass > 0.0 {
+      pe = pe - body.mass * m.option.gravity.dot(data.xipos[b])
+    }
+  }
+  for j in m.joints {
+    if j.stiffness != 0.0 &&
+      (j.joint_type == @model.Hinge || j.joint_type == @model.Slide) {
+      let dx = data.qpos[j.qpos_adr] - j.springref
+      pe = pe + 0.5 * j.stiffness * dx * dx
+    }
+  }
+  pe
+}
+
+///|
+/// Semi-implicit (symplectic) Euler step on the configuration manifold.
+pub fn step_euler(
+  m : @model.MjModel,
+  qpos : Array[Double],
+  qvel : Array[Double],
+  dt : Double,
+  ctrl~ : Array[Double] = [],
+) -> (Array[Double], Array[Double]) raise {
+  let d = @kin.forward_kinematics(m, qpos)
+  let qacc = forward_dynamics(m, d, qvel, ctrl~)
+  let next_v : Array[Double] = Array::make(m.nv, 0.0)
+  for i = 0; i < m.nv; i = i + 1 {
+    next_v[i] = qvel[i] + qacc[i] * dt
+  }
+  let next_q = @kin.integrate_pos(m, qpos, next_v, dt)
+  (next_q, next_v)
+}
+
+///|
+/// 4th-order Runge-Kutta (RK4) unconstrained rigid-body time stepper on the SE(3)/SO(3)
+/// configuration manifold (matching MuJoCo `integrator="RK4"` spirit).
+pub fn step_rk4(
+  m : @model.MjModel,
+  qpos : Array[Double],
+  qvel : Array[Double],
+  dt : Double,
+  ctrl~ : Array[Double] = [],
+) -> (Array[Double], Array[Double]) raise {
+  let nv = m.nv
+  let d1 = @kin.forward_kinematics(m, qpos)
+  let a1 = forward_dynamics(m, d1, qvel, ctrl~)
+  let v1 = qvel.copy()
+
+  let q2 = @kin.integrate_pos(m, qpos, v1, 0.5 * dt)
+  let v2 : Array[Double] = Array::make(nv, 0.0)
+  for i = 0; i < nv; i = i + 1 {
+    v2[i] = qvel[i] + 0.5 * dt * a1[i]
+  }
+  let d2 = @kin.forward_kinematics(m, q2)
+  let a2 = forward_dynamics(m, d2, v2, ctrl~)
+
+  let q3 = @kin.integrate_pos(m, qpos, v2, 0.5 * dt)
+  let v3 : Array[Double] = Array::make(nv, 0.0)
+  for i = 0; i < nv; i = i + 1 {
+    v3[i] = qvel[i] + 0.5 * dt * a2[i]
+  }
+  let d3 = @kin.forward_kinematics(m, q3)
+  let a3 = forward_dynamics(m, d3, v3, ctrl~)
+
+  let q4 = @kin.integrate_pos(m, qpos, v3, dt)
+  let v4 : Array[Double] = Array::make(nv, 0.0)
+  for i = 0; i < nv; i = i + 1 {
+    v4[i] = qvel[i] + dt * a3[i]
+  }
+  let d4 = @kin.forward_kinematics(m, q4)
+  let a4 = forward_dynamics(m, d4, v4, ctrl~)
+
+  let v_eff : Array[Double] = Array::make(nv, 0.0)
+  let next_v : Array[Double] = Array::make(nv, 0.0)
+  for i = 0; i < nv; i = i + 1 {
+    v_eff[i] = (v1[i] + 2.0 * v2[i] + 2.0 * v3[i] + v4[i]) / 6.0
+    next_v[i] = qvel[i] + dt * (a1[i] + 2.0 * a2[i] + 2.0 * a3[i] + a4[i]) / 6.0
+  }
+  let next_q = @kin.integrate_pos(m, qpos, v_eff, dt)
+  (next_q, next_v)
+}

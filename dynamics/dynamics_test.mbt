@@ -62,3 +62,75 @@ test "mass_matrix and RNEA satisfy internal Newton-Euler consistency across free
   let g_frc = @dynamics.gravity_forces(m, d)
   assert_true(@m3.approx_eq(g_frc[2], m.total_mass() * 9.81, tol=1.0e-11))
 }
+
+///|
+test "forward_dynamics matches MuJoCo 4.2.0 qacc with damping, stiffness, springref, and motor ctrl" {
+  let xml =
+    #|<mujoco model="fd_probe">
+    #|  <compiler angle="radian"/>
+    #|  <option timestep="0.002" gravity="0 0 -9.81"/>
+    #|  <worldbody>
+    #|    <body name="b1" pos="0 0 1">
+    #|      <joint name="j1" type="hinge" axis="0 1 0" ref="0.1" springref="0.25" stiffness="4.5" damping="0.8" armature="0.05"/>
+    #|      <geom type="capsule" fromto="0 0 0 0.5 0 0" size="0.04"/>
+    #|      <body name="b2" pos="0.5 0 0">
+    #|        <joint name="j2" type="hinge" axis="0 1 0" stiffness="2.0" damping="0.3" armature="0.02"/>
+    #|        <geom type="capsule" fromto="0 0 0 0.4 0 0" size="0.03"/>
+    #|      </body>
+    #|    </body>
+    #|  </worldbody>
+    #|  <actuator>
+    #|    <motor name="m1" joint="j1" gear="2.5"/>
+    #|    <motor name="m2" joint="j2" gear="1.5"/>
+    #|  </actuator>
+    #|</mujoco>
+  let m = @compiler.compile_xml(xml)
+  let qpos = [0.6, -0.4]
+  let qvel = [0.8, -0.5]
+  let ctrl = [1.2, -0.7]
+  let d = @kin.forward_kinematics(m, qpos)
+  let pf = @dynamics.passive_forces(m, d, qvel)
+  let af = @dynamics.actuator_forces(m, ctrl)
+  let qacc = @dynamics.forward_dynamics(m, d, qvel, ctrl~)
+  // Verified directly against DeepMind MuJoCo 4.2.0:
+  assert_true(@m3.approx_eq(pf[0], -2.215, tol=1.0e-12))
+  assert_true(@m3.approx_eq(pf[1], 0.95, tol=1.0e-12))
+  assert_true(@m3.approx_eq(af[0], 3.0, tol=1.0e-12))
+  assert_true(@m3.approx_eq(af[1], -1.05, tol=1.0e-12))
+  assert_true(@m3.approx_eq(qacc[0], 18.46205529, tol=1.0e-7))
+  assert_true(@m3.approx_eq(qacc[1], -11.65919697, tol=1.0e-7))
+}
+
+///|
+test "RK4 manifold stepper conserves total mechanical energy on undamped double pendulum" {
+  let xml =
+    #|<mujoco model="double_pendulum">
+    #|  <compiler angle="radian"/>
+    #|  <option gravity="0 0 -9.81"/>
+    #|  <worldbody>
+    #|    <body name="link1" pos="0 0 2">
+    #|      <joint name="j1" type="hinge" axis="0 1 0"/>
+    #|      <geom type="capsule" fromto="0 0 0 0.5 0 0" size="0.03"/>
+    #|      <body name="link2" pos="0.5 0 0">
+    #|        <joint name="j2" type="hinge" axis="0 1 0"/>
+    #|        <geom type="capsule" fromto="0 0 0 0.4 0 0" size="0.025"/>
+    #|      </body>
+    #|    </body>
+    #|  </worldbody>
+    #|</mujoco>
+  let m = @compiler.compile_xml(xml)
+  let mut q = [0.4, -0.5]
+  let mut v = [0.0, 0.0]
+  let d0 = @kin.forward_kinematics(m, q)
+  let e0 = @dynamics.kinetic_energy(m, d0, v) +
+    @dynamics.potential_energy(m, d0)
+  for _step = 0; _step < 200; _step = _step + 1 {
+    let (nq, nv) = @dynamics.step_rk4(m, q, v, 0.005)
+    q = nq
+    v = nv
+  }
+  let d1 = @kin.forward_kinematics(m, q)
+  let e1 = @dynamics.kinetic_energy(m, d1, v) +
+    @dynamics.potential_energy(m, d1)
+  assert_true(@m3.approx_eq(e0, e1, tol=1.0e-6))
+}
