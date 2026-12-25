@@ -342,32 +342,146 @@ fn clamp_d(x : Double, lo : Double, hi : Double) -> Double {
 }
 
 ///|
-/// Compute MuJoCo generalized actuator forces `qfrc_actuator` for direct-drive motors/general actuators
-/// targeting joints or fixed tendons (with `ctrlrange` and `forcerange` clamping).
+fn parse_prm3(
+  extra : Map[String, String],
+  key : String,
+  d0 : Double,
+  d1 : Double,
+  d2 : Double,
+) -> (Double, Double, Double) {
+  match extra.get(key) {
+    Some(s) => {
+      let v = @xml.parse_doubles(s) catch { _ => [] }
+      let a = if v.length() >= 1 { v[0] } else { d0 }
+      let b = if v.length() >= 2 { v[1] } else { d1 }
+      let c = if v.length() >= 3 { v[2] } else { d2 }
+      (a, b, c)
+    }
+    None => (d0, d1, d2)
+  }
+}
+
+///|
+/// Compute MuJoCo generalized actuator forces `qfrc_actuator` supporting `<motor>`,
+/// `<position kp kv>`, `<velocity kv>`, and `<general gaintype/biastype="affine" gainprm biasprm>`
+/// targeting joints or fixed tendons (with `ctrlrange` & `forcerange` clamping).
+/// When `ctrl` is empty, defaults to `u = 0` (still clamped to `ctrlrange`, matching MuJoCo 4.2.0).
 pub fn actuator_forces(
   m : @model.MjModel,
+  data : @kin.MjData,
+  qvel : Array[Double],
   ctrl : Array[Double],
 ) -> Array[Double] raise {
   let out : Array[Double] = Array::make(m.nv, 0.0)
-  if m.actuators.length() == 0 || ctrl.length() == 0 {
+  if m.actuators.length() == 0 {
     return out
   }
-  if ctrl.length() != m.actuators.length() {
+  if ctrl.length() > 0 && ctrl.length() != m.actuators.length() {
     fail("ctrl length mismatch with model actuators")
   }
   for i = 0; i < m.actuators.length(); i = i + 1 {
     let act = m.actuators[i]
-    let u = if act.ctrl_limited {
-      clamp_d(ctrl[i], act.ctrl_min, act.ctrl_max)
-    } else {
-      ctrl[i]
+    if act.kind == "muscle" || act.extra_attrs.contains("cranksite") {
+      continue
     }
-    let frc = if act.force_limited {
-      clamp_d(u, act.force_min, act.force_max)
+    let raw_u = if i < ctrl.length() { ctrl[i] } else { 0.0 }
+    let u = if act.ctrl_limited {
+      clamp_d(raw_u, act.ctrl_min, act.ctrl_max)
     } else {
-      u
+      raw_u
     }
     let g0 = if act.gear.length() > 0 { act.gear[0] } else { 1.0 }
+    let (length, vel) = if act.target_type == "joint" {
+      match m.joint_id(act.target_name) {
+        Some(jid) => {
+          let j = m.joints[jid]
+          if j.joint_type == @model.Hinge || j.joint_type == @model.Slide {
+            (g0 * data.qpos[j.qpos_adr], g0 * qvel[j.dof_adr])
+          } else {
+            (0.0, 0.0)
+          }
+        }
+        None => (0.0, 0.0)
+      }
+    } else if act.target_type == "tendon" {
+      let mut tl = 0.0
+      let mut tv = 0.0
+      for t in m.tendons {
+        if t.name == act.target_name && t.kind == "fixed" {
+          for tm in t.terms {
+            if tm.kind == "joint" {
+              match m.joint_id(tm.target_name) {
+                Some(jid) => {
+                  let j = m.joints[jid]
+                  if j.joint_type == @model.Hinge ||
+                    j.joint_type == @model.Slide {
+                    tl = tl + tm.coef * data.qpos[j.qpos_adr]
+                    tv = tv + tm.coef * qvel[j.dof_adr]
+                  }
+                }
+                None => ()
+              }
+            }
+          }
+        }
+      }
+      (g0 * tl, g0 * tv)
+    } else {
+      (0.0, 0.0)
+    }
+    let raw_frc = match act.kind {
+      "position" => {
+        let kp = match act.extra_attrs.get("kp") {
+          Some(s) => @xml.parse_double_mjcf(s) catch { _ => 1.0 }
+          None => 1.0
+        }
+        let kv = match act.extra_attrs.get("kv") {
+          Some(s) => @xml.parse_double_mjcf(s) catch { _ => 0.0 }
+          None => 0.0
+        }
+        kp * u - kp * length - kv * vel
+      }
+      "velocity" => {
+        let kv = match act.extra_attrs.get("kv") {
+          Some(s) => @xml.parse_double_mjcf(s) catch { _ => 1.0 }
+          None => 1.0
+        }
+        kv * u - kv * vel
+      }
+      "general" => {
+        let (gp0, gp1, gp2) = parse_prm3(
+          act.extra_attrs,
+          "gainprm",
+          1.0,
+          0.0,
+          0.0,
+        )
+        let gain = match act.extra_attrs.get("gaintype").unwrap_or("fixed") {
+          "affine" => gp0 + gp1 * length + gp2 * vel
+          _ => gp0
+        }
+        let bias_val = match act.extra_attrs.get("biastype").unwrap_or("none") {
+          "affine" => {
+            let (bp0, bp1, bp2) = parse_prm3(
+              act.extra_attrs,
+              "biasprm",
+              0.0,
+              0.0,
+              0.0,
+            )
+            bp0 + bp1 * length + bp2 * vel
+          }
+          _ => 0.0
+        }
+        gain * u + bias_val
+      }
+      _ => u
+    }
+    let frc = if act.force_limited {
+      clamp_d(raw_frc, act.force_min, act.force_max)
+    } else {
+      raw_frc
+    }
     if act.target_type == "joint" {
       match m.joint_id(act.target_name) {
         Some(jid) => {
@@ -405,7 +519,7 @@ pub fn actuator_forces(
 ///|
 /// Unconstrained rigid-body forward dynamics:
 /// `qacc = M(q)^{-1} * (qfrc_passive + qfrc_actuator + qfrc_applied - qfrc_bias)`.
-/// Matches DeepMind MuJoCo 4.2.0 `data.qacc` to machine precision (`< 1e-12`).
+/// Matches DeepMind MuJoCo 4.2.0 `data.qacc_smooth` to machine precision (`< 1e-11`).
 pub fn forward_dynamics(
   m : @model.MjModel,
   data : @kin.MjData,
@@ -420,11 +534,7 @@ pub fn forward_dynamics(
   let mm = mass_matrix(m, data)
   let bias = rnea_bias(m, data, qvel)
   let passive = passive_forces(m, data, qvel)
-  let act = if ctrl.length() > 0 {
-    actuator_forces(m, ctrl)
-  } else {
-    Array::make(nv, 0.0)
-  }
+  let act = actuator_forces(m, data, qvel, ctrl)
   let rhs : Array[Double] = Array::make(nv, 0.0)
   for i = 0; i < nv; i = i + 1 {
     let app = if i < qfrc_applied.length() { qfrc_applied[i] } else { 0.0 }

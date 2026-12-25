@@ -2,7 +2,7 @@
 
 **Pure-MoonBit MuJoCo MJCF (`.xml`) compiler, static physical/schema linter, forward kinematics, analytic Jacobian, and rigid-body dynamics kernel — differentially verified to machine precision (`10⁻¹⁷ – 10⁻¹³`) against DeepMind MuJoCo 4.2.0.**
 
-- **Live Browser Workbench (100% Client-Side MoonBit JS, 0 C++/Backend)**: https://steve-strange.github.io/moonmjcf/
+- **Live Browser Workbench (100% Client-Side MoonBit JS + Live RK4 Physics Simulation, 0 C++/Backend)**: https://steve-strange.github.io/moonmjcf/
 - **Zero external dependencies** in core library (`moonbitlang/core` only, using `@math/correctly_rounded` for 0-ULP bit-identical trig across `wasm`, `wasm-gc`, `js`, and `native`)
 - **Zero C/C++ MuJoCo runtime required** (standalone compiled native CLI is `863 KB`; compiles cleanly to WebAssembly for browser/edge inspection)
 - **License**: Apache-2.0 (see [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md))
@@ -91,7 +91,9 @@ compiler/    <default>/childclass cascading, <frame> flattening, <compiler> unit
    ├──► inertia/    Analytical sphere/capsule/cylinder/box/ellipsoid volumes, Steiner PAT, triangle inequality
    ├──► validate/   Static schema, cross-reference & physical invariant linter (MJ000–MJ013 with line:col)
    ├──► kinematics/ 4-joint FK (Free/Ball/Hinge/Slide), subtree_com, world 6xnv Jacobians, integrate_pos
-   ├──► dynamics/   Exact generalized mass matrix M(q) + 6D world-frame RNEA (qfrc_bias, inverse dynamics)
+   ├──► dynamics/   Mass matrix M(q), 6D RNEA (qfrc_bias), Cholesky forward dynamics (qacc), SO(3) RK4/Euler steppers
+   ├──► mesh/       Pure-MoonBit ASCII/Binary .stl & .obj parser + exact signed-tetrahedron mesh inertia
+   ├──► web/        Browser ESM JS bridge (`#export_name` live inspector, linter, and RK4 physics stepper)
    └──► serialize/  Idempotent canonical MJCF XML emitter + structured JSON model/FK exporter
 ```
 
@@ -101,16 +103,20 @@ compiler/    <default>/childclass cascading, <frame> flattening, <compiler> unit
 
 All numerical claims are verified independently against official **DeepMind `mujoco 4.2.0`** via [`scripts/diff_verify_mujoco.py`](scripts/diff_verify_mujoco.py) (fixed seed `20261225`, full JSON output saved in [`scripts/diff_report.json`](scripts/diff_report.json)).
 
-| Verification Suite | Checks | Worst `xpos` | Worst `xmat` | Worst `inertia` | Worst `jac` | Worst `M(q)` | Worst `qfrc_bias` | Round-Trip → MuJoCo 4.2.0 |
+| Verification Suite | Checks | Worst `xpos` | Worst `xmat` | Worst `jac` | Worst `M(q)` | Worst `qfrc_bias` | Worst `qacc_smooth` | Round-Trip → MuJoCo 4.2.0 |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **DeepMind `humanoid.xml`** (28 qpos / 27 DOF, 4-level `<default>`, 3-joint bodies) | 10 poses + 2 RT | `8.88e-16` | `4.44e-16` | `5.20e-17` | `6.11e-16` | `2.31e-14` | `1.14e-13` | `PASS` (`1.14e-13`) |
-| **DeepMind `slider_crank.xml`** (`cranksite`/`slidersite` actuators) | 10 poses + 2 RT | `0.00e+00` | `5.62e-16` | `1.84e-18` | `0.00e+00` | `2.60e-18` | `6.51e-19` | `PASS` (`2.17e-18`) |
-| **DeepMind `arm26.xml`** (spatial tendons + `sidesite` + `mass="0"`) | 10 poses + 2 RT | `0.00e+00` | `0.00e+00` | `2.04e-17` | `0.00e+00` | `4.44e-16` | `0.00e+00` | `PASS` (`4.44e-16`) |
-| **Menagerie `ur5e.xml`** (6-DOF industrial arm, explicit `<inertial>`) | 15 poses + 2 RT | `4.44e-16` | `6.66e-16` | `1.08e-19` | `8.88e-16` | `5.77e-15` | `5.68e-14` | `PASS` (`7.82e-14`) |
-| **Menagerie `panda.xml`** (7-DOF arm + 2 sliding fingers, `childclass`) | 15 poses + 2 RT | `2.22e-16` | `9.99e-16` | `3.44e-15` | `1.78e-15` | `2.66e-15` | `7.11e-15` | `PASS` (`8.88e-15`) |
+| **DeepMind `humanoid.xml`** (28 qpos / 27 DOF, 4-level `<default>`, 3-joint bodies) | 10 poses + 2 RT | `8.88e-16` | `4.44e-16` | `6.11e-16` | `2.31e-14` | `1.14e-13` | `2.09e-12` | `PASS` (`1.14e-13`) |
+| **DeepMind `slider_crank.xml`** (`cranksite`/`slidersite` actuators) | 10 poses + 2 RT | `0.00e+00` | `5.62e-16` | `0.00e+00` | `2.60e-18` | `6.51e-19` | — *(crank)* | `PASS` (`2.17e-18`) |
+| **DeepMind `arm26.xml`** (spatial tendons + `sidesite` + `mass="0"`) | 10 poses + 2 RT | `0.00e+00` | `0.00e+00` | `0.00e+00` | `4.44e-16` | `0.00e+00` | — *(muscle)* | `PASS` (`4.44e-16`) |
+| **Menagerie `ur5e.xml`** (6-DOF arm + affine PD servos) | 15 poses + 2 RT | `4.44e-16` | `6.66e-16` | `8.88e-16` | `5.77e-15` | `5.68e-14` | `1.45e-12` | `PASS` (`7.82e-14`) |
+| **Menagerie `panda.xml`** (7-DOF arm + affine PD servos + fixed-tendon fingers) | 15 poses + 2 RT | `2.22e-16` | `9.99e-16` | `1.78e-15` | `2.66e-15` | `7.11e-15` | `3.40e-12` | `PASS` (`8.88e-15`) |
 | **All 216 MuJoCo Euler sequences** (`xyz`..`ZZZ` × deg & rad) | 432 checks | — | `8.88e-16` | — | — | — | — | — |
-| **40 Randomized Articulated Multi-Joint Trees** (`free`/`ball`/`hinge`/`slide`/`<frame>`/5 primitives) | 120 poses + 20 RT | `4.44e-16` | `1.11e-15` | `3.05e-15` | `1.11e-15` | `2.31e-14` | `1.71e-13` | `PASS` (`7.11e-14`) |
+| **40 Randomized Articulated Multi-Joint Trees** (`free`/`ball`/`hinge`/`slide`/`<frame>`/5 primitives) | 120 poses + 20 RT | `4.44e-16` | `1.11e-15` | `1.11e-15` | `2.31e-14` | `1.71e-13` | `2.02e-12` | `PASS` (`7.11e-14`) |
 | **Invalid-Model Fault Mutations** (`MJ000`–`MJ011`) | 12 / 12 | — | — | — | — | — | — | `12 / 12 caught` |
+
+Additional built-in `moon test --target all` verifications:
+- **Watertight Mesh Inertia (`mesh/`)**: ASCII `.stl`, binary IEEE-754 `.stl`, and Wavefront `.obj` exact signed-tetrahedron inertia matching DeepMind `mujoco 4.2.0` (`mass`, `com`, `principal_inertia`).
+- **RK4 Energy Conservation (`dynamics/`)**: 200-step (1.0 s) undamped chaotic double pendulum conserves mechanical energy `KE + PE` to `< 1e-6`.
 
 ### Real Counterexamples Discovered & Fixed via Differential Testing
 1. **Near-antiparallel `zaxis="1e-9 0 -1"`**: MuJoCo 4.2.0 checks the **squared norm** (`sin_sq < 1e-14`) rather than norm (`sin_a < 1e-14`) before selecting the 180° `+X` branch. Fixed in `math3d` and locked in `moonmjcf_regression_test.mbt`.
@@ -123,7 +129,6 @@ All numerical claims are verified independently against official **DeepMind `muj
 
 - **Supported**: `<mujoco>`, `<compiler>` (`angle`, `eulerseq`, `autolimits`, `inertiafromgeom`, `inertiagrouprange`, `boundmass`, `boundinertia`, `balanceinertia`), `<option>`, multi-level `<default>` & `childclass`, `<frame>`, `<include>` (via VFS map), `<worldbody>`, `<body>`, `<inertial>` (`diaginertia` & `fullinertia`), `<joint>` (`free`, `ball`, `hinge`, `slide`), `<freejoint/>`, `<geom>` (`plane`, `sphere`, `capsule`, `cylinder`, `box`, `ellipsoid`, `fromto`), `<site>`, `<actuator>`, `<tendon>`, `<sensor>`, `<equality>`, `<keyframe>`, FK, analytic Jacobians, $M(q)$, RNEA inverse dynamics / `qfrc_bias`, and canonical XML/JSON export.
 - **Explicitly Out of Scope (v0.1.0)**:
-  - Binary `.stl`/`.obj` mesh-volume inertia integration (`<geom type="mesh">` requires explicit `<inertial>` under `inertiafromgeom="auto"`, matching Menagerie `UR5e` and `Panda` kinematics practice).
-  - Contact detection (GJK/EPA), constraint LCP/PGS solvers, and forward time-stepping simulation (`mj_step`).
+  - Contact detection (GJK/EPA), constraint LCP/PGS solvers, and Hill-type nonlinear `<muscle>` / `<cranksite>` actuator force curves (standalone `.stl`/`.obj` mesh inertia integration is provided via `@moonmjcf.parse_stl_ascii` / `parse_stl_binary` / `parse_obj` + `compute_mesh_inertia`, while XML `<geom type="mesh">` without explicit `<inertial>` does not perform host filesystem reads to stay 100% WebAssembly/sandbox pure).
   - Legacy `coordinate="global"` (removed in modern MuJoCo 4.x; explicitly rejected by `moonmjcf` with `[MJ001]` migration guidance).
   - `<replicate>` procedural macro expansion and `<flexcomp>` soft-body meshes.

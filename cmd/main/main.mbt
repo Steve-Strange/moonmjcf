@@ -135,6 +135,9 @@ fn run_eval(xml_src : String, qpos_str : String, qvel_str : String) -> Unit {
       return
     }
   }
+  let qacc = @dyn.forward_dynamics(m, d, qvel) catch {
+    _ => Array::make(m.nv, 0.0)
+  }
   // Last body & last site Jacobians (plus body 1)
   let last_b = if m.bodies.length() > 1 { m.bodies.length() - 1 } else { 0 }
   let j_last = @kin.jac_body(m, d, last_b) catch {
@@ -282,6 +285,8 @@ fn run_eval(xml_src : String, qpos_str : String, qvel_str : String) -> Unit {
   buf.write_string(j_arr(mm.data))
   buf.write_string(",\"qfrc_bias\":")
   buf.write_string(j_arr(bias))
+  buf.write_string(",\"qacc\":")
+  buf.write_string(j_arr(qacc))
   buf.write_string(",\"canonical_xml\":")
   buf.write_string(j_str(@ser.to_canonical_xml(m)))
   buf.write_string("}")

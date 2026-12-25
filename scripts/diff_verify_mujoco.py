@@ -160,7 +160,7 @@ def compare_eval(label: str, xml_str: str, qpos: np.ndarray, qvel: np.ndarray, c
         errs["jac_site_p"] = 0.0
         errs["jac_site_r"] = 0.0
 
-    # Mass matrix M(q) & RNEA bias forces qfrc_bias
+    # Mass matrix M(q), RNEA bias forces qfrc_bias, & smooth unconstrained forward dynamics qacc_smooth
     if mj_model.nv > 0:
         M_mj = np.zeros((mj_model.nv, mj_model.nv))
         try:
@@ -170,6 +170,16 @@ def compare_eval(label: str, xml_str: str, qpos: np.ndarray, qvel: np.ndarray, c
         M_mb = np.array(mb["qM"]).reshape(mj_model.nv, mj_model.nv)
         errs["qM"] = float(np.max(np.abs(M_mb - M_mj)))
         errs["qfrc_bias"] = float(np.max(np.abs(np.array(mb["qfrc_bias"]) - mj_data.qfrc_bias)))
+        # Verify exact unconstrained forward dynamics qacc against MuJoCo qacc_smooth
+        # (excludes Hill-type muscles and nonlinear slider-crank geometric actuators)
+        has_unsupported_act = any(
+            mj_model.actuator_gaintype[a] == mujoco.mjtGain.mjGAIN_MUSCLE
+            or mj_model.actuator_trntype[a] == mujoco.mjtTrn.mjTRN_SLIDERCRANK
+            for a in range(mj_model.nu)
+        )
+        has_tendon_passive = (mj_model.ntendon > 0 and (np.any(mj_model.tendon_stiffness != 0) or np.any(mj_model.tendon_damping != 0)))
+        if not has_unsupported_act and not has_tendon_passive and mj_model.opt.density == 0 and mj_model.opt.viscosity == 0:
+            errs["qacc_smooth"] = float(np.max(np.abs(np.array(mb["qacc"]) - mj_data.qacc_smooth)))
     else:
         errs["qM"] = 0.0
         errs["qfrc_bias"] = 0.0

@@ -90,7 +90,7 @@ test "forward_dynamics matches MuJoCo 4.2.0 qacc with damping, stiffness, spring
   let ctrl = [1.2, -0.7]
   let d = @kin.forward_kinematics(m, qpos)
   let pf = @dynamics.passive_forces(m, d, qvel)
-  let af = @dynamics.actuator_forces(m, ctrl)
+  let af = @dynamics.actuator_forces(m, d, qvel, ctrl)
   let qacc = @dynamics.forward_dynamics(m, d, qvel, ctrl~)
   // Verified directly against DeepMind MuJoCo 4.2.0:
   assert_true(@m3.approx_eq(pf[0], -2.215, tol=1.0e-12))

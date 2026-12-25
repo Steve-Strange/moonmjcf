@@ -8,7 +8,7 @@ import {
 }
 
 // Values
-pub fn actuator_forces(@model.MjModel, Array[Double]) -> Array[Double] raise
+pub fn actuator_forces(@model.MjModel, @kinematics.MjData, Array[Double], Array[Double]) -> Array[Double] raise
 
 pub fn forward_dynamics(@model.MjModel, @kinematics.MjData, Array[Double], ctrl? : Array[Double], qfrc_applied? : Array[Double]) -> Array[Double] raise
 

@@ -18,4 +18,7 @@ test "web JS bridge inspect_json, lint_json, and canonical_xml work cleanly" {
   assert_true(lint.contains("\"valid\":true"))
   let canon = @web.canonical_xml(xml)
   assert_true(canon.contains("<mujoco model=\"web_arm\">"))
+  let stepped = @web.step_rk4_json(xml, "0.2", "0.0", 0.005, 4)
+  assert_true(stepped.contains("\"ok\":true"))
+  assert_true(stepped.contains("\"kinetic_energy\":"))
 }

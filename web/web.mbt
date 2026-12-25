@@ -342,8 +342,102 @@ pub fn inspect_json(
   buf.write_string(j_arr(bias))
   buf.write_string(",\"gravity_forces\":")
   buf.write_string(j_arr(grav))
+  let ke = @dyn.kinetic_energy(m, d, qvel) catch { _ => 0.0 }
+  let pe = @dyn.potential_energy(m, d)
+  buf.write_string(",\"kinetic_energy\":")
+  buf.write_string(fmt_f(ke))
+  buf.write_string(",\"potential_energy\":")
+  buf.write_string(fmt_f(pe))
   buf.write_string(",\"canonical_xml\":")
   buf.write_string(j_str(@ser.to_canonical_xml(m)))
   buf.write_string("}")
+  buf.to_string()
+}
+
+///|
+/// Advance unconstrained rigid-body physics by `n_steps` RK4 steps of size `dt` in pure MoonBit,
+/// returning updated `qpos`, `qvel`, kinetic energy, and potential energy as JSON for live 60fps UI animation.
+#export_name("step_rk4_json")
+pub fn step_rk4_json(
+  xml_src : String,
+  qpos_str : String,
+  qvel_str : String,
+  dt : Double,
+  n_steps : Int32,
+) -> String {
+  let m = @compiler.compile_xml(xml_src, file="editor.xml") catch {
+    _ => return "{\"ok\":false,\"error\":\"compile failed\"}"
+  }
+  let mut qpos = @xml.parse_doubles(qpos_str) catch { _ => m.qpos0.copy() }
+  if qpos.length() != m.nq {
+    qpos = m.qpos0.copy()
+  }
+  let mut qvel = @xml.parse_doubles(qvel_str) catch {
+    _ => Array::make(m.nv, 0.0)
+  }
+  if qvel.length() != m.nv {
+    qvel = Array::make(m.nv, 0.0)
+  }
+  let steps = if n_steps < 1 { 1 } else if n_steps > 20 { 20 } else { n_steps }
+  for _s = 0; _s < steps; _s = _s + 1 {
+    let (nq, nv) = @dyn.step_rk4(m, qpos, qvel, dt) catch {
+      e => return "{\"ok\":false,\"error\":" + j_str(e.to_string()) + "}"
+    }
+    qpos = nq
+    qvel = nv
+  }
+  let d = @kin.forward_kinematics(m, qpos) catch {
+    e => return "{\"ok\":false,\"error\":" + j_str(e.to_string()) + "}"
+  }
+  let ke = @dyn.kinetic_energy(m, d, qvel) catch { _ => 0.0 }
+  let pe = @dyn.potential_energy(m, d)
+  let buf = StringBuilder()
+  buf.write_string("{\"ok\":true,\"qpos\":")
+  buf.write_string(j_arr(qpos))
+  buf.write_string(",\"qvel\":")
+  buf.write_string(j_arr(qvel))
+  buf.write_string(",\"kinetic_energy\":")
+  buf.write_string(fmt_f(ke))
+  buf.write_string(",\"potential_energy\":")
+  buf.write_string(fmt_f(pe))
+  buf.write_string(",\"bodies\":[")
+  for i = 0; i < m.bodies.length(); i = i + 1 {
+    if i > 0 {
+      buf.write_char(',')
+    }
+    let b = m.bodies[i]
+    buf.write_string("{\"id\":")
+    buf.write_string(b.id.to_string())
+    buf.write_string(",\"name\":")
+    buf.write_string(j_str(b.name))
+    buf.write_string(",\"parent_id\":")
+    buf.write_string(b.parent_id.to_string())
+    buf.write_string(",\"xpos\":")
+    buf.write_string(j_vec3(d.xpos[i]))
+    buf.write_string(",\"subtree_com\":")
+    buf.write_string(j_vec3(d.subtree_com[i]))
+    buf.write_char('}')
+  }
+  buf.write_string("],\"geoms\":[")
+  for i = 0; i < m.geoms.length(); i = i + 1 {
+    if i > 0 {
+      buf.write_char(',')
+    }
+    buf.write_string("{\"kind\":")
+    buf.write_string(j_str(m.geoms[i].kind.as_str()))
+    buf.write_string(",\"xpos\":")
+    buf.write_string(j_vec3(d.geom_xpos[i]))
+    buf.write_char('}')
+  }
+  buf.write_string("],\"sites\":[")
+  for i = 0; i < m.sites.length(); i = i + 1 {
+    if i > 0 {
+      buf.write_char(',')
+    }
+    buf.write_string("{\"xpos\":")
+    buf.write_string(j_vec3(d.site_xpos[i]))
+    buf.write_char('}')
+  }
+  buf.write_string("]}")
   buf.to_string()
 }
