@@ -1,5 +1,13 @@
-// import {
-//   "Steve-Strange/moonmjcf" @lib,
-// }
+import {
+  "moonbitlang/core/env",
+  "Steve-Strange/moonmjcf" @mjcf,
+  "Steve-Strange/moonmjcf/xml",
+  "Steve-Strange/moonmjcf/math3d" @m3,
+  "Steve-Strange/moonmjcf/compiler",
+  "Steve-Strange/moonmjcf/validate",
+  "Steve-Strange/moonmjcf/kinematics" @kin,
+  "Steve-Strange/moonmjcf/dynamics" @dyn,
+  "Steve-Strange/moonmjcf/serialize" @ser,
+}
 
 pkgtype(kind: "executable")

@@ -1,12 +1,80 @@
 // Generated file, DON'T EDIT IT
 package "Steve-Strange/moonmjcf"
 
+import {
+  "Steve-Strange/moonmjcf/ast",
+  "Steve-Strange/moonmjcf/compiler",
+  "Steve-Strange/moonmjcf/dynamics",
+  "Steve-Strange/moonmjcf/inertia",
+  "Steve-Strange/moonmjcf/kinematics",
+  "Steve-Strange/moonmjcf/math3d",
+  "Steve-Strange/moonmjcf/model",
+  "Steve-Strange/moonmjcf/validate",
+  "Steve-Strange/moonmjcf/xml",
+}
+
 // Values
+pub fn compile(String, file? : String, includes? : Map[String, String]) -> @model.MjModel raise @compiler.CompileError
+
+pub fn format_span(@xml.SourceSpan) -> String
+
+pub fn forward_kinematics(@model.MjModel, Array[Double]) -> @kinematics.MjData raise
+
+pub fn forward_kinematics_default(@model.MjModel) -> @kinematics.MjData raise
+
+pub fn gravity_forces(@model.MjModel, @kinematics.MjData) -> Array[Double] raise
+
+pub fn integrate_pos(@model.MjModel, Array[Double], Array[Double], Double) -> Array[Double] raise
+
+pub fn jac_body(@model.MjModel, @kinematics.MjData, Int32) -> @kinematics.Jacobian raise
+
+pub fn jac_body_com(@model.MjModel, @kinematics.MjData, Int32) -> @kinematics.Jacobian raise
+
+pub fn jac_point(@model.MjModel, @kinematics.MjData, Int32, @math3d.Vec3) -> @kinematics.Jacobian raise
+
+pub fn jac_site(@model.MjModel, @kinematics.MjData, Int32) -> @kinematics.Jacobian raise
+
+pub fn mass_matrix(@model.MjModel, @kinematics.MjData) -> @dynamics.MassMatrix raise
+
+pub fn parse(String, file? : String, includes? : Map[String, String]) -> @ast.RawMjcf raise @ast.AstError
+
+pub fn rnea_bias(@model.MjModel, @kinematics.MjData, Array[Double]) -> Array[Double] raise
+
+pub fn rnea_inverse_dynamics(@model.MjModel, @kinematics.MjData, Array[Double], Array[Double]) -> Array[Double] raise
+
+pub fn to_canonical_xml(@model.MjModel) -> String
+
+pub fn to_summary_json(@model.MjModel, data? : @kinematics.MjData) -> String
+
+pub fn validate(String, file? : String, includes? : Map[String, String]) -> @validate.ValidationReport
 
 // Errors
 
 // Types and methods
 
 // Type aliases
+pub using @validate {type Diagnostic}
+
+pub using @kinematics {type Jacobian}
+
+pub using @dynamics {type MassMatrix}
+
+pub using @math3d {type Mat3}
+
+pub using @kinematics {type MjData}
+
+pub using @model {type MjModel}
+
+pub using @inertia {type PrimitiveKind}
+
+pub using @math3d {type Quat}
+
+pub using @ast {type RawMjcf}
+
+pub using @math3d {type Transform}
+
+pub using @validate {type ValidationReport}
+
+pub using @math3d {type Vec3}
 
 // Traits
