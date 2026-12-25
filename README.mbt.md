@@ -2,6 +2,7 @@
 
 **Pure-MoonBit MuJoCo MJCF (`.xml`) compiler, static physical/schema linter, forward kinematics, analytic Jacobian, and rigid-body dynamics kernel — differentially verified to machine precision (`10⁻¹⁷ – 10⁻¹³`) against DeepMind MuJoCo 4.2.0.**
 
+- **Live Browser Workbench (100% Client-Side MoonBit JS, 0 C++/Backend)**: https://steve-strange.github.io/moonmjcf/
 - **Zero external dependencies** in core library (`moonbitlang/core` only, using `@math/correctly_rounded` for 0-ULP bit-identical trig across `wasm`, `wasm-gc`, `js`, and `native`)
 - **Zero C/C++ MuJoCo runtime required** (standalone compiled native CLI is `863 KB`; compiles cleanly to WebAssembly for browser/edge inspection)
 - **License**: Apache-2.0 (see [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md))

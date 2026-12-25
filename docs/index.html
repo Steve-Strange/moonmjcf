@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>moonmjcf — Pure-MoonBit MuJoCo MJCF Browser Workbench</title>
+  <style>
+    :root {
+      --bg: #0b1020; --panel: #121932; --panel2: #182243; --border: #27345e;
+      --text: #e6ecf8; --muted: #93a4c8; --accent: #5eead4; --accent2: #60a5fa;
+      --ok: #34d399; --warn: #fbbf24; --err: #f87171;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); line-height: 1.45; }
+    header { padding: 16px 22px; border-bottom: 1px solid var(--border); background: linear-gradient(135deg, #0f1730, #161f40); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+    h1 { margin: 0; font-size: 20px; letter-spacing: -0.02em; }
+    h1 span { color: var(--accent); }
+    .sub { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; }
+    .badge { font-size: 11.5px; font-family: var(--mono); padding: 4px 9px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--border); color: var(--accent); }
+    .badge.ok { color: var(--ok); border-color: #1f5c4a; }
+    .badge a { color: var(--accent2); text-decoration: none; }
+    .toolbar { padding: 10px 22px; border-bottom: 1px solid var(--border); background: var(--panel); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .toolbar label { font-size: 12px; color: var(--muted); }
+    button, select { font-family: var(--sans); font-size: 12.5px; padding: 6px 11px; border-radius: 7px; border: 1px solid var(--border); background: var(--panel2); color: var(--text); cursor: pointer; }
+    button:hover, select:hover { border-color: var(--accent2); }
+    button.primary { background: #1d4ed8; border-color: #3b82f6; font-weight: 600; }
+    .grid { display: grid; grid-template-columns: minmax(340px, 1fr) minmax(420px, 1.25fr); gap: 14px; padding: 14px 22px 24px; }
+    @media (max-width: 980px) { .grid { grid-template-columns: 1fr; } }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; }
+    .card-h { padding: 10px 14px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 600; background: rgba(255,255,255,0.02); }
+    textarea { width: 100%; min-height: 360px; flex: 1; background: #090e1c; color: #dbe7ff; border: 0; padding: 12px; font-family: var(--mono); font-size: 12px; resize: vertical; outline: none; }
+    .kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+    .kpi { background: var(--panel2); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; }
+    .kpi .k { font-size: 10.5px; color: var(--muted); text-transform: uppercase; }
+    .kpi .v { font-size: 15px; font-family: var(--mono); font-weight: 700; margin-top: 2px; }
+    .viewport { position: relative; background: radial-gradient(circle at 50% 45%, #162144, #090e1c); height: 310px; border-bottom: 1px solid var(--border); }
+    .viewport svg { width: 100%; height: 100%; display: block; }
+    .cam-ctrl { position: absolute; right: 10px; bottom: 8px; display: flex; gap: 10px; background: rgba(11,16,32,0.82); padding: 5px 10px; border-radius: 8px; border: 1px solid var(--border); font-size: 11px; color: var(--muted); align-items: center; }
+    .cam-ctrl input { width: 72px; }
+    .sliders { padding: 10px 14px; max-height: 185px; overflow-y: auto; border-bottom: 1px solid var(--border); display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px 14px; }
+    .slider-item { font-size: 11.5px; font-family: var(--mono); }
+    .slider-item .top { display: flex; justify-content: space-between; color: var(--muted); }
+    .slider-item input { width: 100%; accent-color: var(--accent); }
+    .tabs { display: flex; border-bottom: 1px solid var(--border); background: var(--panel2); }
+    .tab { padding: 8px 13px; font-size: 12.5px; cursor: pointer; border-bottom: 2px solid transparent; color: var(--muted); }
+    .tab.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+    .tab-body { padding: 12px 14px; max-height: 360px; overflow: auto; font-size: 12px; }
+    table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 11.5px; }
+    th, td { padding: 5px 7px; border-bottom: 1px solid var(--border); text-align: right; }
+    th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
+    th { color: var(--muted); font-weight: 600; position: sticky; top: 0; background: var(--panel); }
+    .diag { padding: 8px 10px; border-radius: 7px; margin-bottom: 7px; font-family: var(--mono); font-size: 11.5px; border-left: 3px solid var(--err); background: rgba(248,113,113,0.09); }
+    .diag.warning { border-left-color: var(--warn); background: rgba(251,191,36,0.09); }
+    .diag.clean { border-left-color: var(--ok); background: rgba(52,211,153,0.1); color: var(--ok); }
+    pre { margin: 0; white-space: pre-wrap; font-family: var(--mono); font-size: 11.5px; color: #c7d9ff; }
+    .note { font-size: 12px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1><span>moonmjcf</span> · Pure-MoonBit MuJoCo MJCF Workbench</h1>
+      <div class="sub">100% client-side compiled MoonBit (0 C++ MuJoCo, 0 Python, 0 backend) — Parser, Linter, FK, Analytic Jacobian, M(q) &amp; RNEA Dynamics</div>
+    </div>
+    <div class="badges">
+      <span class="badge ok">624 MuJoCo 4.2.0 Diff Checks &lt; 1.71e-13</span>
+      <span class="badge">Apache-2.0</span>
+      <span class="badge"><a href="https://github.com/Steve-Strange/moonmjcf" target="_blank" rel="noreferrer">GitHub Repo ↗</a></span>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <label for="preset">Model Preset:</label>
+    <select id="preset"></select>
+    <button id="runBtn" class="primary">Compile &amp; Evaluate</button>
+    <button id="resetBtn">Reset qpos0</button>
+    <span id="presetNote" class="note"></span>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <div class="card-h">
+        <span>MJCF XML Input</span>
+        <span id="timing" class="note">Ready</span>
+      </div>
+      <textarea id="xmlInput" spellcheck="false"></textarea>
+    </div>
+
+    <div class="card">
+      <div class="card-h">
+        <span>Live Pure-MoonBit Evaluation</span>
+        <span id="statusBadge" class="note"></span>
+      </div>
+      <div class="kpi-row" id="kpis"></div>
+      <div class="viewport">
+        <svg id="svgView" viewBox="-260 -170 520 340"></svg>
+        <div class="cam-ctrl">
+          <span>Az</span><input id="camAz" type="range" min="-180" max="180" value="38" />
+          <span>El</span><input id="camEl" type="range" min="-80" max="80" value="22" />
+        </div>
+      </div>
+      <div class="sliders" id="sliders"></div>
+      <div class="tabs">
+        <div class="tab active" data-tab="diag">Linter Diagnostics</div>
+        <div class="tab" data-tab="bodies">Bodies &amp; FK</div>
+        <div class="tab" data-tab="dyn">Jacobian &amp; Dynamics</div>
+        <div class="tab" data-tab="canon">Canonical MJCF XML</div>
+      </div>
+      <div class="tab-body" id="tabBody"></div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { inspect_json } from "./moonmjcf.js";
+
+    const PRESETS = {"humanoid": {"label": "DeepMind Humanoid (28 qpos / 27 DOF)", "note": "Official Apache-2.0 DeepMind MuJoCo Humanoid — 4-level <default>, childclass, 3-joint bodies, fromto capsules.", "xml": "<!-- Copyright 2021 DeepMind Technologies Limited\n\n     Licensed under the Apache License, Version 2.0 (the \"License\");\n     you may not use this file except in compliance with the License.\n     You may obtain a copy of the License at\n\n         http://www.apache.org/licenses/LICENSE-2.0\n\n     Unless required by applicable law or agreed to in writing, software\n     distributed under the License is distributed on an \"AS IS\" BASIS,\n     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\n     See the License for the specific language governing permissions and\n     limitations under the License.\n-->\n\n<mujoco model=\"Humanoid\">\n  <option timestep=\"0.005\"/>\n\n  <visual>\n    <map force=\"0.1\" zfar=\"30\"/>\n    <rgba haze=\"0.15 0.25 0.35 1\"/>\n    <global offwidth=\"2560\" offheight=\"1440\" elevation=\"-20\" azimuth=\"120\"/>\n  <\/visual>\n\n  <statistic center=\"0 0 0.7\"/>\n\n  <asset>\n    <texture type=\"skybox\" builtin=\"gradient\" rgb1=\".3 .5 .7\" rgb2=\"0 0 0\" width=\"32\" height=\"512\"/>\n    <texture name=\"body\" type=\"cube\" builtin=\"flat\" mark=\"cross\" width=\"128\" height=\"128\" rgb1=\"0.8 0.6 0.4\" rgb2=\"0.8 0.6 0.4\" markrgb=\"1 1 1\"/>\n    <material name=\"body\" texture=\"body\" texuniform=\"true\" rgba=\"0.8 0.6 .4 1\"/>\n    <texture name=\"grid\" type=\"2d\" builtin=\"checker\" width=\"512\" height=\"512\" rgb1=\".1 .2 .3\" rgb2=\".2 .3 .4\"/>\n    <material name=\"grid\" texture=\"grid\" texrepeat=\"1 1\" texuniform=\"true\" reflectance=\".2\"/>\n  <\/asset>\n\n  <default>\n    <motor ctrlrange=\"-1 1\" ctrllimited=\"true\"/>\n    <default class=\"body\">\n\n      <!-- geoms -->\n      <geom type=\"capsule\" condim=\"1\" friction=\".7\" solimp=\".9 .99 .003\" solref=\".015 1\" material=\"body\" group=\"1\"/>\n      <default class=\"thigh\">\n        <geom size=\".06\"/>\n      <\/default>\n      <default class=\"shin\">\n        <geom fromto=\"0 0 0 0 0 -.3\"  size=\".049\"/>\n      <\/default>\n      <default class=\"foot\">\n        <geom size=\".027\"/>\n        <default class=\"foot1\">\n          <geom fromto=\"-.07 -.01 0 .14 -.03 0\"/>\n        <\/default>\n        <default class=\"foot2\">\n          <geom fromto=\"-.07 .01 0 .14  .03 0\"/>\n        <\/default>\n      <\/default>\n      <default class=\"arm_upper\">\n        <geom size=\".04\"/>\n      <\/default>\n      <default class=\"arm_lower\">\n        <geom size=\".031\"/>\n      <\/default>\n      <default class=\"hand\">\n        <geom type=\"sphere\" size=\".04\"/>\n      <\/default>\n\n      <!-- joints -->\n      <joint type=\"hinge\" damping=\".2\" stiffness=\"1\" armature=\".01\" limited=\"true\" solimplimit=\"0 .99 .01\"/>\n      <default class=\"joint_big\">\n        <joint damping=\"5\" stiffness=\"10\"/>\n        <default class=\"hip_x\">\n          <joint range=\"-30 10\"/>\n        <\/default>\n        <default class=\"hip_z\">\n          <joint range=\"-60 35\"/>\n        <\/default>\n        <default class=\"hip_y\">\n          <joint axis=\"0 1 0\" range=\"-150 20\"/>\n        <\/default>\n        <default class=\"joint_big_stiff\">\n          <joint stiffness=\"20\"/>\n        <\/default>\n      <\/default>\n      <default class=\"knee\">\n        <joint pos=\"0 0 .02\" axis=\"0 -1 0\" range=\"-160 2\"/>\n      <\/default>\n      <default class=\"ankle\">\n        <joint range=\"-50 50\"/>\n        <default class=\"ankle_y\">\n          <joint pos=\"0 0 .08\" axis=\"0 1 0\" stiffness=\"6\"/>\n        <\/default>\n        <default class=\"ankle_x\">\n          <joint pos=\"0 0 .04\" stiffness=\"3\"/>\n        <\/default>\n      <\/default>\n      <default class=\"shoulder\">\n        <joint range=\"-85 60\"/>\n      <\/default>\n      <default class=\"elbow\">\n        <joint range=\"-100 50\" stiffness=\"0\"/>\n      <\/default>\n    <\/default>\n  <\/default>\n\n  <worldbody>\n    <geom name=\"floor\" size=\"0 0 .05\" type=\"plane\" material=\"grid\" condim=\"3\"/>\n    <light name=\"spotlight\" mode=\"targetbodycom\" target=\"torso\" diffuse=\".8 .8 .8\" specular=\"0.3 0.3 0.3\" pos=\"0 -6 4\" cutoff=\"30\"/>\n    <light name=\"top\" pos=\"0 0 2\" mode=\"trackcom\"/>\n    <body name=\"torso\" pos=\"0 0 1.282\" childclass=\"body\">\n      <camera name=\"back\" pos=\"-3 0 1\" xyaxes=\"0 -1 0 1 0 2\" mode=\"trackcom\"/>\n      <camera name=\"side\" pos=\"0 -3 1\" xyaxes=\"1 0 0 0 1 2\" mode=\"trackcom\"/>\n      <freejoint name=\"root\"/>\n      <geom name=\"torso\" fromto=\"0 -.07 0 0 .07 0\" size=\".07\"/>\n      <geom name=\"waist_upper\" fromto=\"-.01 -.06 -.12 -.01 .06 -.12\" size=\".06\"/>\n      <body name=\"head\" pos=\"0 0 .19\">\n        <geom name=\"head\" type=\"sphere\" size=\".09\"/>\n        <camera name=\"egocentric\" pos=\".09 0 0\" xyaxes=\"0 -1 0 .1 0 1\" fovy=\"80\"/>\n      <\/body>\n      <body name=\"waist_lower\" pos=\"-.01 0 -.26\">\n        <geom name=\"waist_lower\" fromto=\"0 -.06 0 0 .06 0\" size=\".06\"/>\n        <joint name=\"abdomen_z\" pos=\"0 0 .065\" axis=\"0 0 1\" range=\"-45 45\" class=\"joint_big_stiff\"/>\n        <joint name=\"abdomen_y\" pos=\"0 0 .065\" axis=\"0 1 0\" range=\"-75 30\" class=\"joint_big\"/>\n        <body name=\"pelvis\" pos=\"0 0 -.165\">\n          <joint name=\"abdomen_x\" pos=\"0 0 .1\" axis=\"1 0 0\" range=\"-35 35\" class=\"joint_big\"/>\n          <geom name=\"butt\" fromto=\"-.02 -.07 0 -.02 .07 0\" size=\".09\"/>\n          <body name=\"thigh_right\" pos=\"0 -.1 -.04\">\n            <joint name=\"hip_x_right\" axis=\"1 0 0\" class=\"hip_x\"/>\n            <joint name=\"hip_z_right\" axis=\"0 0 1\" class=\"hip_z\"/>\n            <joint name=\"hip_y_right\" class=\"hip_y\"/>\n            <geom name=\"thigh_right\" fromto=\"0 0 0 0 .01 -.34\" class=\"thigh\"/>\n            <body name=\"shin_right\" pos=\"0 .01 -.4\">\n              <joint name=\"knee_right\" class=\"knee\"/>\n              <geom name=\"shin_right\" class=\"shin\"/>\n              <body name=\"foot_right\" pos=\"0 0 -.39\">\n                <joint name=\"ankle_y_right\" class=\"ankle_y\"/>\n                <joint name=\"ankle_x_right\" class=\"ankle_x\" axis=\"1 0 .5\"/>\n                <geom name=\"foot1_right\" class=\"foot1\"/>\n                <geom name=\"foot2_right\" class=\"foot2\"/>\n              <\/body>\n            <\/body>\n          <\/body>\n          <body name=\"thigh_left\" pos=\"0 .1 -.04\">\n            <joint name=\"hip_x_left\" axis=\"-1 0 0\" class=\"hip_x\"/>\n            <joint name=\"hip_z_left\" axis=\"0 0 -1\" class=\"hip_z\"/>\n            <joint name=\"hip_y_left\" class=\"hip_y\"/>\n            <geom name=\"thigh_left\" fromto=\"0 0 0 0 -.01 -.34\" class=\"thigh\"/>\n            <body name=\"shin_left\" pos=\"0 -.01 -.4\">\n              <joint name=\"knee_left\" class=\"knee\"/>\n              <geom name=\"shin_left\" fromto=\"0 0 0 0 0 -.3\" class=\"shin\"/>\n              <body name=\"foot_left\" pos=\"0 0 -.39\">\n                <joint name=\"ankle_y_left\" class=\"ankle_y\"/>\n                <joint name=\"ankle_x_left\" class=\"ankle_x\" axis=\"-1 0 -.5\"/>\n                <geom name=\"foot1_left\" class=\"foot1\"/>\n                <geom name=\"foot2_left\" class=\"foot2\"/>\n              <\/body>\n            <\/body>\n          <\/body>\n        <\/body>\n      <\/body>\n      <body name=\"upper_arm_right\" pos=\"0 -.17 .06\">\n        <joint name=\"shoulder1_right\" axis=\"2 1 1\"  class=\"shoulder\"/>\n        <joint name=\"shoulder2_right\" axis=\"0 -1 1\" class=\"shoulder\"/>\n        <geom name=\"upper_arm_right\" fromto=\"0 0 0 .16 -.16 -.16\" class=\"arm_upper\"/>\n        <body name=\"lower_arm_right\" pos=\".18 -.18 -.18\">\n          <joint name=\"elbow_right\" axis=\"0 -1 1\" class=\"elbow\"/>\n          <geom name=\"lower_arm_right\" fromto=\".01 .01 .01 .17 .17 .17\" class=\"arm_lower\"/>\n          <body name=\"hand_right\" pos=\".18 .18 .18\">\n            <geom name=\"hand_right\" zaxis=\"1 1 1\" class=\"hand\"/>\n          <\/body>\n        <\/body>\n      <\/body>\n      <body name=\"upper_arm_left\" pos=\"0 .17 .06\">\n        <joint name=\"shoulder1_left\" axis=\"-2 1 -1\" class=\"shoulder\"/>\n        <joint name=\"shoulder2_left\" axis=\"0 -1 -1\"  class=\"shoulder\"/>\n        <geom name=\"upper_arm_left\" fromto=\"0 0 0 .16 .16 -.16\" class=\"arm_upper\"/>\n        <body name=\"lower_arm_left\" pos=\".18 .18 -.18\">\n          <joint name=\"elbow_left\" axis=\"0 -1 -1\" class=\"elbow\"/>\n          <geom name=\"lower_arm_left\" fromto=\".01 -.01 .01 .17 -.17 .17\" class=\"arm_lower\"/>\n          <body name=\"hand_left\" pos=\".18 -.18 .18\">\n            <geom name=\"hand_left\" zaxis=\"1 -1 1\" class=\"hand\"/>\n          <\/body>\n        <\/body>\n      <\/body>\n    <\/body>\n  <\/worldbody>\n\n  <contact>\n    <exclude body1=\"waist_lower\" body2=\"thigh_right\"/>\n    <exclude body1=\"waist_lower\" body2=\"thigh_left\"/>\n  <\/contact>\n\n  <tendon>\n    <fixed name=\"hamstring_right\" limited=\"true\" range=\"-0.3 2\">\n      <joint joint=\"hip_y_right\" coef=\".5\"/>\n      <joint joint=\"knee_right\" coef=\"-.5\"/>\n    <\/fixed>\n    <fixed name=\"hamstring_left\" limited=\"true\" range=\"-0.3 2\">\n      <joint joint=\"hip_y_left\" coef=\".5\"/>\n      <joint joint=\"knee_left\" coef=\"-.5\"/>\n    <\/fixed>\n  <\/tendon>\n\n  <actuator>\n    <motor name=\"abdomen_z\"       gear=\"40\"  joint=\"abdomen_z\"/>\n    <motor name=\"abdomen_y\"       gear=\"40\"  joint=\"abdomen_y\"/>\n    <motor name=\"abdomen_x\"       gear=\"40\"  joint=\"abdomen_x\"/>\n    <motor name=\"hip_x_right\"     gear=\"40\"  joint=\"hip_x_right\"/>\n    <motor name=\"hip_z_right\"     gear=\"40\"  joint=\"hip_z_right\"/>\n    <motor name=\"hip_y_right\"     gear=\"120\" joint=\"hip_y_right\"/>\n    <motor name=\"knee_right\"      gear=\"80\"  joint=\"knee_right\"/>\n    <motor name=\"ankle_y_right\"   gear=\"20\"  joint=\"ankle_y_right\"/>\n    <motor name=\"ankle_x_right\"   gear=\"20\"  joint=\"ankle_x_right\"/>\n    <motor name=\"hip_x_left\"      gear=\"40\"  joint=\"hip_x_left\"/>\n    <motor name=\"hip_z_left\"      gear=\"40\"  joint=\"hip_z_left\"/>\n    <motor name=\"hip_y_left\"      gear=\"120\" joint=\"hip_y_left\"/>\n    <motor name=\"knee_left\"       gear=\"80\"  joint=\"knee_left\"/>\n    <motor name=\"ankle_y_left\"    gear=\"20\"  joint=\"ankle_y_left\"/>\n    <motor name=\"ankle_x_left\"    gear=\"20\"  joint=\"ankle_x_left\"/>\n    <motor name=\"shoulder1_right\" gear=\"20\"  joint=\"shoulder1_right\"/>\n    <motor name=\"shoulder2_right\" gear=\"20\"  joint=\"shoulder2_right\"/>\n    <motor name=\"elbow_right\"     gear=\"40\"  joint=\"elbow_right\"/>\n    <motor name=\"shoulder1_left\"  gear=\"20\"  joint=\"shoulder1_left\"/>\n    <motor name=\"shoulder2_left\"  gear=\"20\"  joint=\"shoulder2_left\"/>\n    <motor name=\"elbow_left\"      gear=\"40\"  joint=\"elbow_left\"/>\n  <\/actuator>\n\n  <keyframe>\n    <!--\n    The values below are split into rows for readibility:\n      torso position\n      torso orientation\n      spinal\n      right leg\n      left leg\n      arms\n    -->\n    <key name=\"squat\"\n         qpos=\"0 0 0.596\n               0.988015 0 0.154359 0\n               0 0.4 0\n               -0.25 -0.5 -2.5 -2.65 -0.8 0.56\n               -0.25 -0.5 -2.5 -2.65 -0.8 0.56\n               0 0 0 0 0 0\"/>\n    <key name=\"stand_on_left_leg\"\n         qpos=\"0 0 1.21948\n               0.971588 -0.179973 0.135318 -0.0729076\n               -0.0516 -0.202 0.23\n               -0.24 -0.007 -0.34 -1.76 -0.466 -0.0415\n               -0.08 -0.01 -0.37 -0.685 -0.35 -0.09\n               0.109 -0.067 -0.7 -0.05 0.12 0.16\"/>\n    <key name=\"prone\"\n         qpos=\"0.4 0 0.0757706\n               0.7325 0 0.680767 0\n               0 0.0729 0\n               0.0077 0.0019 -0.026 -0.351 -0.27 0\n               0.0077 0.0019 -0.026 -0.351 -0.27 0\n               0.56 -0.62 -1.752\n               0.56 -0.62 -1.752\"/>\n    <key name=\"supine\"\n         qpos=\"-0.4 0 0.08122\n               0.722788 0 -0.69107 0\n               0 -0.25 0\n               0.0182 0.0142 0.3 0.042 -0.44 -0.02\n               0.0182 0.0142 0.3 0.042 -0.44 -0.02\n               0.186 -0.73 -1.73\n               0.186 -0.73 -1.73\"/>\n  <\/keyframe>\n<\/mujoco>\n"}, "manipulator": {"label": "3-DOF Manipulator Arm", "note": "Articulated 3-DOF arm with capsules, armature, end-effector site, and motors.", "xml": "<mujoco model=\"demo_manipulator\">\n  <compiler angle=\"degree\" autolimits=\"true\"/>\n  <option timestep=\"0.002\" gravity=\"0 0 -9.81\"/>\n  <default>\n    <joint type=\"hinge\" damping=\"0.5\" armature=\"0.02\" range=\"-120 120\"/>\n    <default class=\"arm_geom\">\n      <geom type=\"capsule\" size=\"0.04\" density=\"1000\"/>\n    <\/default>\n  <\/default>\n  <worldbody>\n    <geom name=\"floor\" type=\"plane\" size=\"2 2 0.01\"/>\n    <body name=\"base\" pos=\"0 0 0.5\" childclass=\"arm_geom\">\n      <joint name=\"shoulder_yaw\" axis=\"0 0 1\" ref=\"0\"/>\n      <geom name=\"link0\" fromto=\"0 0 0 0 0 0.3\"/>\n      <body name=\"upper_arm\" pos=\"0 0 0.3\">\n        <joint name=\"shoulder_pitch\" axis=\"0 1 0\" ref=\"15\"/>\n        <geom name=\"link1\" fromto=\"0 0 0 0.4 0 0\"/>\n        <body name=\"forearm\" pos=\"0.4 0 0\">\n          <joint name=\"elbow\" axis=\"0 1 0\"/>\n          <geom name=\"link2\" fromto=\"0 0 0 0.35 0 0\"/>\n          <site name=\"ee\" pos=\"0.35 0 0\"/>\n        <\/body>\n      <\/body>\n    <\/body>\n  <\/worldbody>\n  <actuator>\n    <motor name=\"m_yaw\" joint=\"shoulder_yaw\" ctrlrange=\"-50 50\"/>\n    <motor name=\"m_pitch\" joint=\"shoulder_pitch\" ctrlrange=\"-50 50\"/>\n    <motor name=\"m_elbow\" joint=\"elbow\" ctrlrange=\"-30 30\"/>\n  <\/actuator>\n<\/mujoco>"}, "slider_crank": {"label": "DeepMind Slider-Crank", "note": "Official Apache-2.0 DeepMind slider_crank.xml with cranksite/slidersite transmissions.", "xml": "<mujoco model=\"slider-crank\">\n  <!-- visual properties associated with the slider-crank mechanism -->\n  <visual>\n    <scale slidercrank=\".1\"/>\n    <rgba slidercrank=\"0.5 0.4 0.8 1\" crankbroken=\"0.0 0.6 0.2 1\"/>\n  <\/visual>\n\n  <!-- defining some defaults for readability -->\n  <default>\n    <position ctrllimited=\"true\" ctrlrange=\"-.1 .1\" kp=\"30\"/>\n    <default class=\"joint\">\n      <geom type=\"cylinder\" size=\".006\" fromto=\"0 0 0 0 0 .05\" rgba=\".9 .6 1 1\"/>\n    <\/default>\n    <default class=\"slidersite\">\n      <site type=\"cylinder\" size=\".01 .015\" rgba=\"1 0 0 1\" />\n    <\/default>\n    <default class=\"cranksite\">\n      <site size=\".012\" rgba=\"0 0 1 1\" />\n    <\/default>\n  <\/default>\n\n  <worldbody>\n    <light pos=\"0 0 1\"/>\n    <geom type=\"plane\" size=\".5 .5 .01\" pos=\"0 0 -.05\"/>\n    <site name=\"slidersite\" class=\"slidersite\" pos=\"0 -.1 0\" zaxis=\"1 .5 0\"/>\n    <body>\n      <joint damping=\".1\"/>\n      <geom class=\"joint\"/>\n      <geom type=\"capsule\" size=\".01\" fromto=\"0 0 0 .2 0 0\"/>\n      <site name=\"cranksite\" class=\"cranksite\" pos=\".1 0 0\"/>\n      <site name=\"cranksite2\" class=\"cranksite\" pos=\".2 0 0\"/>\n      <body pos=\".15 0 0\">\n        <joint damping=\".1\"/>\n        <geom class=\"joint\"/>\n        <geom type=\"capsule\" size=\".01\" fromto=\"0 -.15 0 0 0 0\"/>\n        <site name=\"slidersite2\" class=\"slidersite\" pos=\".02 -.1 0\" zaxis=\"1 2 0\"/>\n      <\/body>\n    <\/body>\n    <site name=\"slidersite3\" class=\"slidersite\" pos=\"0 .1 0\" zaxis=\"1 .2 0\"/>\n    <body pos=\"0 .2 0\">\n      <joint  damping=\".1\"/>\n      <geom class=\"joint\"/>\n      <geom type=\"capsule\" size=\".01\" fromto=\"0 0 0 .15 0 0\"/>\n      <site name=\"cranksite3\" class=\"cranksite\" pos=\".1 0 0\" size=\".012\"/>\n    <\/body>\n  <\/worldbody>\n\n  <actuator>\n    <!-- forward slider-crank: the slider site is attached to the parent -->\n    <position name=\"forward\" cranksite=\"cranksite\" slidersite=\"slidersite\" cranklength=\".08\"/>\n    <!-- backward slider-crank: the slider site is attached to the child -->\n    <position name=\"backward\" cranksite=\"cranksite2\" slidersite=\"slidersite2\" cranklength=\".06\"/>\n    <!--  The \"broken-crank\" actuator is \"broken\" in the initial state: the crank length is too\n          short to maintain the requested geometric relationship -->\n    <position name=\"broken\" cranksite=\"cranksite3\" slidersite=\"slidersite3\" cranklength=\".05\"/>\n  <\/actuator>\n<\/mujoco>\n"}, "arm26": {"label": "DeepMind Arm26 (6 Muscles)", "note": "Official Apache-2.0 DeepMind 2-link 6-muscle tendon arm with spatial pulley sidesites.", "xml": "<!-- Copyright 2021 DeepMind Technologies Limited\n\n     Licensed under the Apache License, Version 2.0 (the \"License\");\n     you may not use this file except in compliance with the License.\n     You may obtain a copy of the License at\n\n         http://www.apache.org/licenses/LICENSE-2.0\n\n     Unless required by applicable law or agreed to in writing, software\n     distributed under the License is distributed on an \"AS IS\" BASIS,\n     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\n     See the License for the specific language governing permissions and\n     limitations under the License.\n-->\n\n<mujoco model=\"2-link 6-muscle arm\">\n  <option timestep=\"0.005\" iterations=\"50\" solver=\"Newton\" tolerance=\"1e-10\"/>\n\n  <visual>\n    <rgba haze=\".3 .3 .3 1\"/>\n  <\/visual>\n\n  <default>\n    <joint type=\"hinge\" pos=\"0 0 0\" axis=\"0 0 1\" limited=\"true\" range=\"0 120\" damping=\"0.1\"/>\n    <muscle ctrllimited=\"true\" ctrlrange=\"0 1\"/>\n  <\/default>\n\n  <asset>\n    <texture type=\"skybox\" builtin=\"gradient\" rgb1=\"0.6 0.6 0.6\" rgb2=\"0 0 0\" width=\"512\" height=\"512\"/>\n\n    <texture name=\"texplane\" type=\"2d\" builtin=\"checker\" rgb1=\".25 .25 .25\" rgb2=\".3 .3 .3\" width=\"512\" height=\"512\" mark=\"cross\" markrgb=\".8 .8 .8\"/>\n\n    <material name=\"matplane\" reflectance=\"0.3\" texture=\"texplane\" texrepeat=\"1 1\" texuniform=\"true\"/>\n  <\/asset>\n\n  <worldbody>\n    <geom name=\"floor\" pos=\"0 0 -0.5\" size=\"0 0 1\" type=\"plane\" material=\"matplane\"/>\n\n    <light directional=\"true\" diffuse=\".8 .8 .8\" specular=\".2 .2 .2\" pos=\"0 0 5\" dir=\"0 0 -1\"/>\n\n    <site name=\"s0\" pos=\"-0.15 0 0\" size=\"0.02\"/>\n    <site name=\"x0\" pos=\"0.106 -0.106 0\" size=\"0.02\" rgba=\"0 .7 0 1\" group=\"1\"/>\n\n    <body pos=\"0 0 0\">\n      <geom name=\"upper arm\" type=\"capsule\" size=\"0.045\" fromto=\"0 0 0  0.5 0 0\" rgba=\".5 .1 .1 1\"/>\n      <joint name=\"shoulder\"/>\n      <geom name=\"shoulder\" type=\"cylinder\" pos=\"0 0 0\" size=\".1 .05\" rgba=\".5 .1 .8 .5\" mass=\"0\" group=\"1\"/>\n\n      <site name=\"s1\" pos=\"0.15 0.06 0\" size=\"0.02\"/>\n      <site name=\"s2\" pos=\"0.15 -0.06 0\" size=\"0.02\"/>\n      <site name=\"s3\" pos=\"0.4 0.06 0\" size=\"0.02\"/>\n      <site name=\"s4\" pos=\"0.4 -0.06 0\" size=\"0.02\"/>\n      <site name=\"s5\" pos=\"0.25 0.1 0\" size=\"0.02\"/>\n      <site name=\"s6\" pos=\"0.25 -0.1 0\" size=\"0.02\"/>\n      <site name=\"x1\" pos=\"0.606 -0.106 0\" size=\"0.02\" rgba=\"0 .7 0 1\" group=\"1\"/>\n\n      <body pos=\"0.5 0 0\">\n        <geom name=\"forearm\" type=\"capsule\" size=\"0.035\" fromto=\"0 0 0  0.5 0 0\" rgba=\".5 .1 .1 1\"/>\n        <joint name=\"elbow\"/>\n        <geom name=\"elbow\" type=\"cylinder\" pos=\"0 0 0\" size=\".08 .05\" rgba=\".5 .1 .8 .5\" mass=\"0\" group=\"1\"/>\n\n        <site name=\"s7\" pos=\"0.11 0.05 0\" size=\"0.02\"/>\n        <site name=\"s8\" pos=\"0.11 -0.05 0\" size=\"0.02\"/>\n      <\/body>\n    <\/body>\n  <\/worldbody>\n\n  <tendon>\n    <spatial name=\"SF\" width=\"0.01\">\n      <site site=\"s0\"/>\n      <geom geom=\"shoulder\"/>\n      <site site=\"s1\"/>\n    <\/spatial>\n\n    <spatial name=\"SE\" width=\"0.01\">\n      <site site=\"s0\"/>\n      <geom geom=\"shoulder\" sidesite=\"x0\"/>\n      <site site=\"s2\"/>\n    <\/spatial>\n\n    <spatial name=\"EF\" width=\"0.01\">\n      <site site=\"s3\"/>\n      <geom geom=\"elbow\"/>\n      <site site=\"s7\"/>\n    <\/spatial>\n\n    <spatial name=\"EE\" width=\"0.01\">\n      <site site=\"s4\"/>\n      <geom geom=\"elbow\" sidesite=\"x1\"/>\n      <site site=\"s8\"/>\n    <\/spatial>\n\n    <spatial name=\"BF\" width=\"0.009\" rgba=\".4 .6 .4 1\">\n      <site site=\"s0\"/>\n      <geom geom=\"shoulder\"/>\n      <site site=\"s5\"/>\n      <geom geom=\"elbow\"/>\n      <site site=\"s7\"/>\n    <\/spatial>\n\n    <spatial name=\"BE\" width=\"0.009\" rgba=\".4 .6 .4 1\">\n      <site site=\"s0\"/>\n      <geom geom=\"shoulder\" sidesite=\"x0\"/>\n      <site site=\"s6\"/>\n      <geom geom=\"elbow\" sidesite=\"x1\"/>\n      <site site=\"s8\"/>\n    <\/spatial>\n  <\/tendon>\n\n  <actuator>\n    <muscle name=\"SF\" tendon=\"SF\"/>\n    <muscle name=\"SE\" tendon=\"SE\"/>\n    <muscle name=\"EF\" tendon=\"EF\"/>\n    <muscle name=\"EE\" tendon=\"EE\"/>\n    <muscle name=\"BF\" tendon=\"BF\"/>\n    <muscle name=\"BE\" tendon=\"BE\"/>\n  <\/actuator>\n<\/mujoco>\n"}, "faulty": {"label": "Faulty PR Robot (CI Linter Demo)", "note": "Deliberately broken MJCF violating triangle inequality, joint limits, references, and keyframe dims.", "xml": "<mujoco model=\"robot_arm_pr_42\">\n  <compiler angle=\"degree\" autolimits=\"true\"/>\n  <default>\n    <default class=\"arm\">\n      <joint type=\"hinge\" damping=\"0.5\"/>\n    <\/default>\n  <\/default>\n  <worldbody>\n    <body name=\"link1\" childclass=\"arm\" quat=\"2 0 0 0\">\n      <inertial pos=\"0 0 0.1\" mass=\"2.0\" diaginertia=\"10.0 1.0 1.0\"/>\n      <joint name=\"j1\" axis=\"0 0 1\" range=\"90 -90\"/>\n      <geom name=\"g1\" type=\"capsule\" fromto=\"0 0 0 0 0 0.3\" size=\"0.04\"/>\n    <\/body>\n  <\/worldbody>\n  <actuator>\n    <motor name=\"m1\" joint=\"j1_typo\"/>\n  <\/actuator>\n  <keyframe>\n    <key name=\"home\" qpos=\"0 0\"/>\n  <\/keyframe>\n<\/mujoco>"}};
+    const presetSel = document.getElementById("preset");
+    const presetNote = document.getElementById("presetNote");
+    const xmlInput = document.getElementById("xmlInput");
+    const kpisEl = document.getElementById("kpis");
+    const slidersEl = document.getElementById("sliders");
+    const tabBody = document.getElementById("tabBody");
+    const timingEl = document.getElementById("timing");
+    const statusBadge = document.getElementById("statusBadge");
+    const svgView = document.getElementById("svgView");
+    const camAz = document.getElementById("camAz");
+    const camEl = document.getElementById("camEl");
+
+    let activeTab = "diag";
+    let currentQpos = null;
+    let lastResult = null;
+
+    for (const [k, v] of Object.entries(PRESETS)) {
+      const opt = document.createElement("option");
+      opt.value = k;
+      opt.textContent = v.label;
+      presetSel.appendChild(opt);
+    }
+
+    function fmt(x) {
+      return Number.isFinite(x) ? (Math.abs(x) < 1e-12 ? "0.0000" : x.toFixed(4)) : String(x);
+    }
+
+    function project3d(p, center, scale, azDeg, elDeg) {
+      const az = (azDeg * Math.PI) / 180;
+      const el = (elDeg * Math.PI) / 180;
+      const dx = p[0] - center[0], dy = p[1] - center[1], dz = p[2] - center[2];
+      const rx = dx * Math.cos(az) - dy * Math.sin(az);
+      const ry = dx * Math.sin(az) + dy * Math.cos(az);
+      const rz = dz;
+      const px = rx * scale;
+      const py = -(rz * Math.cos(el) - ry * Math.sin(el)) * scale;
+      return [px, py];
+    }
+
+    function renderSvg(res) {
+      if (!res || !res.ok) {
+        svgView.innerHTML = `<text x="0" y="0" fill="#f87171" text-anchor="middle" font-size="13" font-family="monospace">Compilation failed — inspect Diagnostics tab</text>`;
+        return;
+      }
+      const pts = [];
+      for (let i = 1; i < res.bodies.length; i++) pts.push(res.bodies[i].xpos);
+      for (const s of res.sites) pts.push(s.xpos);
+      if (pts.length === 0) pts.push([0, 0, 0]);
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity;
+      for (const p of pts) {
+        minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]);
+        minY = Math.min(minY, p[1]); maxY = Math.max(maxY, p[1]);
+        minZ = Math.min(minZ, p[2]); maxZ = Math.max(maxZ, p[2]);
+      }
+      const center = [(minX + maxX) / 2, (minY + maxY) / 2, (minZ + maxZ) / 2];
+      const span = Math.max(maxX - minX, maxY - minY, maxZ - minZ, 0.45);
+      const scale = 210 / span;
+      const az = Number(camAz.value), el = Number(camEl.value);
+      const P = (v) => project3d(v, center, scale, az, el);
+
+      let out = "";
+      // Ground reference crosshair at z = minZ
+      const gHalf = span * 0.6;
+      const g1 = P([center[0] - gHalf, center[1], 0]), g2 = P([center[0] + gHalf, center[1], 0]);
+      const g3 = P([center[0], center[1] - gHalf, 0]), g4 = P([center[0], center[1] + gHalf, 0]);
+      out += `<line x1="${g1[0]}" y1="${g1[1]}" x2="${g2[0]}" y2="${g2[1]}" stroke="#26345d" stroke-width="1" stroke-dasharray="4 4"/>`;
+      out += `<line x1="${g3[0]}" y1="${g3[1]}" x2="${g4[0]}" y2="${g4[1]}" stroke="#26345d" stroke-width="1" stroke-dasharray="4 4"/>`;
+
+      // Links between parent body and child body
+      for (let i = 1; i < res.bodies.length; i++) {
+        const b = res.bodies[i];
+        const par = res.bodies[b.parent_id];
+        if (b.parent_id > 0) {
+          const a = P(par.xpos), c = P(b.xpos);
+          out += `<line x1="${a[0]}" y1="${a[1]}" x2="${c[0]}" y2="${c[1]}" stroke="#60a5fa" stroke-width="3" stroke-linecap="round"/>`;
+        }
+      }
+      // Geoms (translucent markers)
+      for (const g of res.geoms) {
+        if (g.kind === "plane") continue;
+        const c = P(g.xpos);
+        out += `<circle cx="${c[0]}" cy="${c[1]}" r="4" fill="rgba(94,234,212,0.35)" stroke="#5eead4" stroke-width="1"/>`;
+      }
+      // Body frames
+      for (let i = 1; i < res.bodies.length; i++) {
+        const b = res.bodies[i];
+        const c = P(b.xpos);
+        out += `<circle cx="${c[0]}" cy="${c[1]}" r="5" fill="#1d4ed8" stroke="#e6ecf8" stroke-width="1.5"/>`;
+        if (res.bodies.length <= 12 && b.name) {
+          out += `<text x="${c[0] + 7}" y="${c[1] - 5}" fill="#c7d9ff" font-size="10" font-family="monospace">${b.name}</text>`;
+        }
+      }
+      // Sites (amber diamonds)
+      for (const s of res.sites) {
+        const c = P(s.xpos);
+        out += `<rect x="${c[0] - 4}" y="${c[1] - 4}" width="8" height="8" transform="rotate(45 ${c[0]} ${c[1]})" fill="#fbbf24" stroke="#0b1020" stroke-width="1"/>`;
+      }
+      // Whole-robot subtree COM (body 0 or body 1)
+      const comIdx = res.bodies.length > 1 ? 1 : 0;
+      const com = P(res.bodies[comIdx].subtree_com);
+      out += `<circle cx="${com[0]}" cy="${com[1]}" r="6" fill="none" stroke="#34d399" stroke-width="2"/>`;
+      out += `<line x1="${com[0]-9}" y1="${com[1]}" x2="${com[0]+9}" y2="${com[1]}" stroke="#34d399" stroke-width="1.5"/>`;
+      out += `<line x1="${com[0]}" y1="${com[1]-9}" x2="${com[0]}" y2="${com[1]+9}" stroke="#34d399" stroke-width="1.5"/>`;
+      out += `<text x="-248" y="-148" fill="#93a4c8" font-size="10.5" font-family="monospace">Blue=Bodies · Cyan=Geoms · Gold=Sites · Green+=Subtree COM</text>`;
+      svgView.innerHTML = out;
+    }
+
+    function buildSliders(res) {
+      slidersEl.innerHTML = "";
+      if (!res || !res.ok || res.joints.length === 0) {
+        slidersEl.innerHTML = `<div class="note">No articulated joints to pose.</div>`;
+        return;
+      }
+      for (const j of res.joints) {
+        if (j.type !== "hinge" && j.type !== "slide") continue;
+        const adr = j.qpos_adr;
+        const lo = j.limited ? j.range_min : (j.type === "slide" ? -0.5 : -3.14159);
+        const hi = j.limited ? j.range_max : (j.type === "slide" ? 0.5 : 3.14159);
+        const wrap = document.createElement("div");
+        wrap.className = "slider-item";
+        const val = currentQpos[adr];
+        wrap.innerHTML = `<div class="top"><span>${j.name || ("j" + j.id)} (${j.type})</span><span id="sv_${adr}">${fmt(val)}</span></div><input type="range" min="${lo}" max="${hi}" step="${(hi - lo) / 200}" value="${val}" />`;
+        wrap.querySelector("input").addEventListener("input", (e) => {
+          currentQpos[adr] = Number(e.target.value);
+          document.getElementById("sv_" + adr).textContent = fmt(currentQpos[adr]);
+          evaluate(false);
+        });
+        slidersEl.appendChild(wrap);
+      }
+    }
+
+    function renderTab() {
+      const res = lastResult;
+      if (!res) return;
+      if (activeTab === "diag") {
+        const lint = res.lint;
+        if (lint.diagnostics.length === 0) {
+          tabBody.innerHTML = `<div class="diag clean">✓ 0 errors, 0 warnings — MJCF schema, cross-references, and physical inertia invariants passed.</div>`;
+        } else {
+          tabBody.innerHTML = lint.diagnostics.map((d) =>
+            `<div class="diag ${d.severity}"><b>[${d.code}] ${d.severity.toUpperCase()}</b> at line ${d.line}:${d.col} — ${d.message}</div>`
+          ).join("");
+        }
+      } else if (activeTab === "bodies") {
+        if (!res.ok) { tabBody.innerHTML = `<div class="diag">${res.error}</div>`; return; }
+        const rows = res.bodies.slice(1).map((b) =>
+          `<tr><td>${b.id}</td><td>${b.name || "(unnamed)"}</td><td>${fmt(b.mass)}</td><td>${b.xpos.map(fmt).join(", ")}</td><td>${b.subtree_com.map(fmt).join(", ")}</td></tr>`
+        ).join("");
+        tabBody.innerHTML = `<table><thead><tr><th>ID</th><th>Body</th><th>Mass (kg)</th><th>World xpos (m)</th><th>Subtree COM (m)</th></tr></thead><tbody>${rows}</tbody></table>`;
+      } else if (activeTab === "dyn") {
+        if (!res.ok) { tabBody.innerHTML = `<div class="diag">${res.error}</div>`; return; }
+        const nv = res.nv;
+        const diagM = [];
+        for (let i = 0; i < nv; i++) diagM.push(res.qM[i * nv + i]);
+        const jacRows = [0, 1, 2].map((r) => `<tr><td>jacp[${r}]</td><td>${res.jacp.slice(r * nv, (r + 1) * nv).slice(0, 8).map(fmt).join(", ")}${nv > 8 ? " …" : ""}</td></tr>`).join("");
+        tabBody.innerHTML = `
+          <div class="note" style="margin-bottom:8px">Target: <b>${res.jac_target}</b> · nv=${nv} (showing up to 8 columns)</div>
+          <table><thead><tr><th>Quantity</th><th>Values</th></tr></thead><tbody>
+            ${jacRows}
+            <tr><td>diag(M(q))</td><td>${diagM.slice(0, 8).map(fmt).join(", ")}${nv > 8 ? " …" : ""}</td></tr>
+            <tr><td>g(q) (gravity)</td><td>${res.gravity_forces.slice(0, 8).map(fmt).join(", ")}${nv > 8 ? " …" : ""}</td></tr>
+            <tr><td>qfrc_bias</td><td>${res.qfrc_bias.slice(0, 8).map(fmt).join(", ")}${nv > 8 ? " …" : ""}</td></tr>
+          </tbody></table>`;
+      } else if (activeTab === "canon") {
+        if (!res.ok) { tabBody.innerHTML = `<div class="diag">${res.error}</div>`; return; }
+        const esc = res.canonical_xml.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        tabBody.innerHTML = `<pre>${esc}</pre>`;
+      }
+    }
+
+    function evaluate(rebuildSliders) {
+      const t0 = performance.now();
+      const qArg = (!rebuildSliders && currentQpos) ? currentQpos.join(" ") : "default";
+      const res = JSON.parse(inspect_json(xmlInput.value, qArg, "zero"));
+      const dt = (performance.now() - t0).toFixed(2);
+      timingEl.textContent = `MoonBit JS eval: ${dt} ms`;
+      lastResult = res;
+
+      if (res.ok) {
+        if (rebuildSliders || !currentQpos || currentQpos.length !== res.nq) {
+          currentQpos = res.qpos.slice();
+          buildSliders(res);
+        }
+        statusBadge.textContent = res.lint.valid ? "✓ Valid & Compiled" : `⚠ Compiled with ${res.lint.errors} lint errors`;
+        statusBadge.style.color = res.lint.valid ? "var(--ok)" : "var(--warn)";
+        kpisEl.innerHTML = [
+          ["Bodies", res.nbody],
+          ["Joints / nq / nv", `${res.njnt} / ${res.nq} / ${res.nv}`],
+          ["Geoms / Sites", `${res.ngeom} / ${res.nsite}`],
+          ["Total Mass", `${fmt(res.total_mass)} kg`],
+          ["Lint", `${res.lint.errors}E / ${res.lint.warnings}W`],
+        ].map(([k, v]) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div></div>`).join("");
+      } else {
+        statusBadge.textContent = "✗ Compile / Syntax Error";
+        statusBadge.style.color = "var(--err)";
+        kpisEl.innerHTML = `<div class="kpi"><div class="k">Status</div><div class="v" style="color:var(--err)">FAILED</div></div><div class="kpi"><div class="k">Errors</div><div class="v">${res.lint.errors}</div></div>`;
+        slidersEl.innerHTML = `<div class="note">Fix XML/schema errors to enable joint posing.</div>`;
+        activeTab = "diag";
+        document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === "diag"));
+      }
+      renderSvg(res);
+      renderTab();
+    }
+
+    presetSel.addEventListener("change", () => {
+      const p = PRESETS[presetSel.value];
+      xmlInput.value = p.xml;
+      presetNote.textContent = p.note;
+      currentQpos = null;
+      evaluate(true);
+    });
+    document.getElementById("runBtn").addEventListener("click", () => evaluate(true));
+    document.getElementById("resetBtn").addEventListener("click", () => { currentQpos = null; evaluate(true); });
+    camAz.addEventListener("input", () => renderSvg(lastResult));
+    camEl.addEventListener("input", () => renderSvg(lastResult));
+    document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => {
+      activeTab = t.dataset.tab;
+      document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("active", x === t));
+      renderTab();
+    }));
+
+    presetSel.value = "humanoid";
+    presetSel.dispatchEvent(new Event("change"));
+  </script>
+</body>
+</html>
