@@ -1,0 +1,43 @@
+// Generated file, DON'T EDIT IT
+package "Steve-Strange/moonmjcf/validate"
+
+import {
+  "Steve-Strange/moonmjcf/model",
+  "Steve-Strange/moonmjcf/xml",
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn lint_xml(String, file? : String, includes? : Map[String, String]) -> ValidationReport
+
+pub fn validate_model(@model.MjModel) -> ValidationReport
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct Diagnostic {
+  code : String
+  severity : Severity
+  message : String
+  span : @xml.SourceSpan
+}
+pub fn Diagnostic::format(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Severity {
+  Error
+  Warning
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ValidationReport {
+  diagnostics : Array[Diagnostic]
+}
+pub fn ValidationReport::error_count(Self) -> Int32
+pub fn ValidationReport::is_valid(Self) -> Bool
+pub fn ValidationReport::warning_count(Self) -> Int32
+
+// Type aliases
+
+// Traits
