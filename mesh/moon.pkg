@@ -1,0 +1,5 @@
+import {
+  "moonbitlang/core/string",
+  "Steve-Strange/moonmjcf/xml",
+  "Steve-Strange/moonmjcf/math3d" @m3,
+}

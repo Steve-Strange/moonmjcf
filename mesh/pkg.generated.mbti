@@ -1,0 +1,56 @@
+// Generated file, DON'T EDIT IT
+package "Steve-Strange/moonmjcf/mesh"
+
+import {
+  "Steve-Strange/moonmjcf/math3d",
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn compute_mesh_inertia(TriMesh, scale? : @math3d.Vec3, density? : Double, explicit_mass? : Double?) -> MeshMassSummary
+
+pub fn parse_obj(String, name? : String) -> TriMesh raise
+
+pub fn parse_stl_ascii(String, name? : String) -> TriMesh raise
+
+pub fn parse_stl_binary(Bytes, name? : String) -> TriMesh raise
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct MeshBounds {
+  min : @math3d.Vec3
+  max : @math3d.Vec3
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct MeshMassSummary {
+  signed_volume : Double
+  volume : Double
+  surface_area : Double
+  mass : Double
+  com : @math3d.Vec3
+  inertia_com : @math3d.Mat3
+  principal_quat : @math3d.Quat
+  principal_inertia : @math3d.Vec3
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct TriMesh {
+  name : String
+  triangles : Array[Triangle]
+}
+pub fn TriMesh::bounds(Self) -> MeshBounds
+pub fn TriMesh::triangle_count(Self) -> Int32
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Triangle {
+  a : @math3d.Vec3
+  b : @math3d.Vec3
+  c : @math3d.Vec3
+}
+
+// Type aliases
+
+// Traits

@@ -8,6 +8,7 @@ import {
   "Steve-Strange/moonmjcf/inertia",
   "Steve-Strange/moonmjcf/kinematics",
   "Steve-Strange/moonmjcf/math3d",
+  "Steve-Strange/moonmjcf/mesh",
   "Steve-Strange/moonmjcf/model",
   "Steve-Strange/moonmjcf/validate",
   "Steve-Strange/moonmjcf/xml",
@@ -16,7 +17,11 @@ import {
 // Values
 pub fn compile(String, file? : String, includes? : Map[String, String]) -> @model.MjModel raise @compiler.CompileError
 
+pub fn compute_mesh_inertia(@mesh.TriMesh, scale? : @math3d.Vec3, density? : Double, explicit_mass? : Double?) -> @mesh.MeshMassSummary
+
 pub fn format_span(@xml.SourceSpan) -> String
+
+pub fn forward_dynamics(@model.MjModel, @kinematics.MjData, Array[Double], ctrl? : Array[Double], qfrc_applied? : Array[Double]) -> Array[Double] raise
 
 pub fn forward_kinematics(@model.MjModel, Array[Double]) -> @kinematics.MjData raise
 
@@ -34,13 +39,27 @@ pub fn jac_point(@model.MjModel, @kinematics.MjData, Int32, @math3d.Vec3) -> @ki
 
 pub fn jac_site(@model.MjModel, @kinematics.MjData, Int32) -> @kinematics.Jacobian raise
 
+pub fn kinetic_energy(@model.MjModel, @kinematics.MjData, Array[Double]) -> Double raise
+
 pub fn mass_matrix(@model.MjModel, @kinematics.MjData) -> @dynamics.MassMatrix raise
 
 pub fn parse(String, file? : String, includes? : Map[String, String]) -> @ast.RawMjcf raise @ast.AstError
 
+pub fn parse_obj(String, name? : String) -> @mesh.TriMesh raise
+
+pub fn parse_stl_ascii(String, name? : String) -> @mesh.TriMesh raise
+
+pub fn parse_stl_binary(Bytes, name? : String) -> @mesh.TriMesh raise
+
+pub fn potential_energy(@model.MjModel, @kinematics.MjData) -> Double
+
 pub fn rnea_bias(@model.MjModel, @kinematics.MjData, Array[Double]) -> Array[Double] raise
 
 pub fn rnea_inverse_dynamics(@model.MjModel, @kinematics.MjData, Array[Double], Array[Double]) -> Array[Double] raise
+
+pub fn step_euler(@model.MjModel, Array[Double], Array[Double], Double, ctrl? : Array[Double]) -> (Array[Double], Array[Double]) raise
+
+pub fn step_rk4(@model.MjModel, Array[Double], Array[Double], Double, ctrl? : Array[Double]) -> (Array[Double], Array[Double]) raise
 
 pub fn to_canonical_xml(@model.MjModel) -> String
 

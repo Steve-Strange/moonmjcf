@@ -155,6 +155,96 @@ pub fn gravity_forces(m : MjModel, data : MjData) -> Array[Double] raise {
 }
 
 ///|
+/// Compute unconstrained rigid-body forward dynamics `qacc = M(q)^{-1} (qfrc_passive + qfrc_actuator - qfrc_bias)`.
+pub fn forward_dynamics(
+  m : MjModel,
+  data : MjData,
+  qvel : Array[Double],
+  ctrl~ : Array[Double] = [],
+  qfrc_applied~ : Array[Double] = [],
+) -> Array[Double] raise {
+  @dyn.forward_dynamics(m, data, qvel, ctrl~, qfrc_applied~)
+}
+
+///|
+/// Advance unconstrained rigid-body dynamics by `dt` via 4th-order Runge-Kutta on the SE(3)/SO(3) manifold.
+pub fn step_rk4(
+  m : MjModel,
+  qpos : Array[Double],
+  qvel : Array[Double],
+  dt : Double,
+  ctrl~ : Array[Double] = [],
+) -> (Array[Double], Array[Double]) raise {
+  @dyn.step_rk4(m, qpos, qvel, dt, ctrl~)
+}
+
+///|
+/// Advance unconstrained rigid-body dynamics by `dt` via semi-implicit symplectic Euler.
+pub fn step_euler(
+  m : MjModel,
+  qpos : Array[Double],
+  qvel : Array[Double],
+  dt : Double,
+  ctrl~ : Array[Double] = [],
+) -> (Array[Double], Array[Double]) raise {
+  @dyn.step_euler(m, qpos, qvel, dt, ctrl~)
+}
+
+///|
+/// Total mechanical kinetic energy `0.5 * qvel^T * M(q) * qvel`.
+pub fn kinetic_energy(
+  m : MjModel,
+  data : MjData,
+  qvel : Array[Double],
+) -> Double raise {
+  @dyn.kinetic_energy(m, data, qvel)
+}
+
+///|
+/// Total gravitational + passive spring potential energy.
+pub fn potential_energy(m : MjModel, data : MjData) -> Double {
+  @dyn.potential_energy(m, data)
+}
+
+///|
+/// Parse a Wavefront `.obj` mesh into triangles.
+pub fn parse_obj(
+  src : String,
+  name~ : String = "obj_mesh",
+) -> @mesh.TriMesh raise {
+  @mesh.parse_obj(src, name~)
+}
+
+///|
+/// Parse an ASCII `.stl` mesh into triangles.
+pub fn parse_stl_ascii(
+  src : String,
+  name~ : String = "stl_mesh",
+) -> @mesh.TriMesh raise {
+  @mesh.parse_stl_ascii(src, name~)
+}
+
+///|
+/// Parse a binary `.stl` byte buffer into triangles.
+pub fn parse_stl_binary(
+  bytes : Bytes,
+  name~ : String = "binary_stl",
+) -> @mesh.TriMesh raise {
+  @mesh.parse_stl_binary(bytes, name~)
+}
+
+///|
+/// Compute exact divergence-theorem volume, surface area, COM, and 3x3 inertia tensor of a watertight triangle mesh.
+pub fn compute_mesh_inertia(
+  mesh : @mesh.TriMesh,
+  scale~ : Vec3 = @m3.Vec3::new(1.0, 1.0, 1.0),
+  density~ : Double = 1000.0,
+  explicit_mass~ : Double? = None,
+) -> @mesh.MeshMassSummary {
+  @mesh.compute_mesh_inertia(mesh, scale~, density~, explicit_mass~)
+}
+
+///|
 /// Emit deterministic canonical MJCF XML (normalized radians, unit quaternions, resolved defaults & inertials).
 pub fn to_canonical_xml(m : MjModel) -> String {
   @ser.to_canonical_xml(m)
