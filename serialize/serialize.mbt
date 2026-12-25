@@ -79,7 +79,12 @@ fn build_site_xml(s : @model.SiteDef) -> @xml.XmlElement {
   attrs.push(attr("type", s.kind.as_str()))
   attrs.push(attr("pos", fmt_vec3(s.pos)))
   attrs.push(attr("quat", fmt_quat(s.quat)))
-  attrs.push(attr("size", fmt_vec3(s.size)))
+  match s.kind {
+    @inertia.Sphere => attrs.push(attr("size", fmt_num(s.size.x)))
+    @inertia.Capsule | @inertia.Cylinder =>
+      attrs.push(attr("size", fmt_num(s.size.x) + " " + fmt_num(s.size.y)))
+    _ => attrs.push(attr("size", fmt_vec3(s.size)))
+  }
   if s.group != 0 {
     attrs.push(attr("group", s.group.to_string()))
   }
@@ -256,9 +261,11 @@ pub fn to_canonical_xml(m : @model.MjModel) -> String {
             @xml.XmlElement::new("site", [attr("site", tm.target_name)], []),
           )
         } else if tm.kind == "geom" {
-          term_elems.push(
-            @xml.XmlElement::new("geom", [attr("geom", tm.target_name)], []),
-          )
+          let g_attrs : Array[@xml.XmlAttr] = [attr("geom", tm.target_name)]
+          if tm.sidesite != "" {
+            g_attrs.push(attr("sidesite", tm.sidesite))
+          }
+          term_elems.push(@xml.XmlElement::new("geom", g_attrs, []))
         }
       }
       t_elems.push(@xml.XmlElement::new(t.kind, t_attrs, term_elems))
@@ -289,6 +296,18 @@ pub fn to_canonical_xml(m : @model.MjModel) -> String {
         a_attrs.push(
           attr("forcerange", fmt_num(a.force_min) + " " + fmt_num(a.force_max)),
         )
+      }
+      // Emit preserved transmission/control attributes (e.g. cranksite, slidersite, cranklength, kp, kv) in deterministic order
+      let extra_keys = [
+        "cranksite", "slidersite", "cranklength", "jointinparent", "kp", "kv", "dyntype",
+        "gaintype", "biastype", "dynprm", "gainprm", "biasprm", "lengthrange", "force",
+        "scale", "range", "timeconst",
+      ]
+      for ek in extra_keys {
+        match a.extra_attrs.get(ek) {
+          Some(ev) => a_attrs.push(attr(ek, ev))
+          None => ()
+        }
       }
       a_elems.push(@xml.XmlElement::new(a.kind, a_attrs, []))
     }

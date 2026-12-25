@@ -1189,6 +1189,18 @@ fn compile_actuators(
       Some("false") => false
       _ => cfg.autolimits && has_fr && fmin < fmax
     }
+    let extra_attrs : Map[String, String] = Map([])
+    let preserve_keys = [
+      "cranksite", "slidersite", "cranklength", "jointinparent", "kp", "kv", "dyntype",
+      "gaintype", "biastype", "dynprm", "gainprm", "biasprm", "lengthrange", "force",
+      "scale", "range", "timeconst",
+    ]
+    for pk in preserve_keys {
+      match attrs.get(pk) {
+        Some(pv) => extra_attrs[pk] = pv
+        None => ()
+      }
+    }
     out.push({
       id: out.length(),
       name: attrs.get("name").unwrap_or(""),
@@ -1202,6 +1214,7 @@ fn compile_actuators(
       force_limited,
       force_min: fmin,
       force_max: fmax,
+      extra_attrs,
       span: node.span,
     })
   }
@@ -1228,18 +1241,21 @@ fn compile_tendons(
           kind: "joint",
           target_name: ch.get("joint").unwrap_or(""),
           coef,
+          sidesite: "",
         })
       } else if ch.tag == "site" {
         terms.push({
           kind: "site",
           target_name: ch.get("site").unwrap_or(""),
           coef: 1.0,
+          sidesite: "",
         })
       } else if ch.tag == "geom" {
         terms.push({
           kind: "geom",
           target_name: ch.get("geom").unwrap_or(""),
           coef: 1.0,
+          sidesite: ch.get("sidesite").unwrap_or(""),
         })
       }
     }

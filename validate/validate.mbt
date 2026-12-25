@@ -432,6 +432,34 @@ pub fn validate_model(m : @model.MjModel) -> ValidationReport {
         _ => ()
       }
     }
+    match act.extra_attrs.get("cranksite") {
+      Some(cs) if cs != "" && !m.site_by_name.contains(cs) =>
+        diags.push({
+          code: "MJ010",
+          severity: Error,
+          message: "actuator '" +
+          act.name +
+          "' references undefined cranksite '" +
+          cs +
+          "'",
+          span: act.span,
+        })
+      _ => ()
+    }
+    match act.extra_attrs.get("slidersite") {
+      Some(ss) if ss != "" && !m.site_by_name.contains(ss) =>
+        diags.push({
+          code: "MJ010",
+          severity: Error,
+          message: "actuator '" +
+          act.name +
+          "' references undefined slidersite '" +
+          ss +
+          "'",
+          span: act.span,
+        })
+      _ => ()
+    }
   }
   for sens in m.sensors {
     if sens.target_name != "" {

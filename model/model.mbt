@@ -181,6 +181,7 @@ pub(all) struct ActuatorDef {
   force_limited : Bool
   force_min : Double
   force_max : Double
+  extra_attrs : Map[String, String]
   span : @xml.SourceSpan
 }
 
@@ -190,6 +191,7 @@ pub(all) struct TendonTerm {
   kind : String
   target_name : String
   coef : Double
+  sidesite : String
 }
 
 ///|
