@@ -1,0 +1,5 @@
+import {
+  "Steve-Strange/moonmjcf" @mjcf,
+}
+
+pkgtype(kind: "executable")
