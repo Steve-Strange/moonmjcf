@@ -1,0 +1,231 @@
+// Generated file, DON'T EDIT IT
+package "Steve-Strange/moonmjcf/model"
+
+import {
+  "Steve-Strange/moonmjcf/inertia",
+  "Steve-Strange/moonmjcf/math3d",
+  "Steve-Strange/moonmjcf/xml",
+  "moonbitlang/core/debug",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct ActuatorDef {
+  id : Int32
+  name : String
+  kind : String
+  target_type : String
+  target_name : String
+  gear : Array[Double]
+  ctrl_limited : Bool
+  ctrl_min : Double
+  ctrl_max : Double
+  force_limited : Bool
+  force_min : Double
+  force_max : Double
+  span : @xml.SourceSpan
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum AngleUnit {
+  Degree
+  Radian
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct BodyDef {
+  id : Int32
+  name : String
+  parent_id : Int32
+  pos : @math3d.Vec3
+  quat : @math3d.Quat
+  mass : Double
+  ipos : @math3d.Vec3
+  iquat : @math3d.Quat
+  inertia : @math3d.Vec3
+  jnt_start : Int32
+  jnt_num : Int32
+  dof_start : Int32
+  dof_num : Int32
+  span : @xml.SourceSpan
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct CompilerConfig {
+  angle : AngleUnit
+  eulerseq : String
+  autolimits : Bool
+  inertiafromgeom : InertiaFromGeom
+  inertiagrouprange_min : Int32
+  inertiagrouprange_max : Int32
+  boundmass : Double
+  boundinertia : Double
+  balanceinertia : Bool
+  meshdir : String
+  texturedir : String
+}
+pub fn CompilerConfig::default() -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct EqualityDef {
+  id : Int32
+  name : String
+  kind : String
+  attrs : Map[String, String]
+  span : @xml.SourceSpan
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct GeomDef {
+  id : Int32
+  name : String
+  body_id : Int32
+  kind : @inertia.PrimitiveKind
+  pos : @math3d.Vec3
+  quat : @math3d.Quat
+  size : @math3d.Vec3
+  density : Double
+  mass : Double?
+  group : Int32
+  contype : Int32
+  conaffinity : Int32
+  mesh_name : String
+  material_name : String
+  rgba : Array[Double]
+  span : @xml.SourceSpan
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum InertiaFromGeom {
+  Auto
+  Always
+  Never
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct JointDef {
+  id : Int32
+  name : String
+  body_id : Int32
+  joint_type : JointType
+  qpos_adr : Int32
+  dof_adr : Int32
+  pos : @math3d.Vec3
+  axis : @math3d.Vec3
+  limited : Bool
+  range_min : Double
+  range_max : Double
+  ref_val : Double
+  springref : Double
+  damping : Double
+  stiffness : Double
+  armature : Double
+  span : @xml.SourceSpan
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum JointType {
+  Free
+  Ball
+  Slide
+  Hinge
+}
+pub fn JointType::nq(Self) -> Int32
+pub fn JointType::nv(Self) -> Int32
+
+#derive(Eq, @debug.Debug)
+pub(all) struct KeyframeDef {
+  id : Int32
+  name : String
+  time : Double
+  qpos : Array[Double]
+  qvel : Array[Double]
+  ctrl : Array[Double]
+  span : @xml.SourceSpan
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct MjModel {
+  name : String
+  compiler : CompilerConfig
+  option : OptionConfig
+  bodies : Array[BodyDef]
+  joints : Array[JointDef]
+  geoms : Array[GeomDef]
+  sites : Array[SiteDef]
+  actuators : Array[ActuatorDef]
+  tendons : Array[TendonDef]
+  sensors : Array[SensorDef]
+  equalities : Array[EqualityDef]
+  keyframes : Array[KeyframeDef]
+  nq : Int32
+  nv : Int32
+  qpos0 : Array[Double]
+  body_by_name : Map[String, Int32]
+  joint_by_name : Map[String, Int32]
+  geom_by_name : Map[String, Int32]
+  site_by_name : Map[String, Int32]
+}
+pub fn MjModel::body_id(Self, String) -> Int32?
+pub fn MjModel::geom_id(Self, String) -> Int32?
+pub fn MjModel::joint_id(Self, String) -> Int32?
+pub fn MjModel::site_id(Self, String) -> Int32?
+pub fn MjModel::total_mass(Self) -> Double
+
+#derive(Eq, @debug.Debug)
+pub(all) struct OptionConfig {
+  timestep : Double
+  gravity : @math3d.Vec3
+  integrator : String
+}
+pub fn OptionConfig::default() -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SensorDef {
+  id : Int32
+  name : String
+  kind : String
+  target_attr : String
+  target_name : String
+  span : @xml.SourceSpan
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SiteDef {
+  id : Int32
+  name : String
+  body_id : Int32
+  kind : @inertia.PrimitiveKind
+  pos : @math3d.Vec3
+  quat : @math3d.Quat
+  size : @math3d.Vec3
+  group : Int32
+  span : @xml.SourceSpan
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct TendonDef {
+  id : Int32
+  name : String
+  kind : String
+  terms : Array[TendonTerm]
+  limited : Bool
+  range_min : Double
+  range_max : Double
+  span : @xml.SourceSpan
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct TendonTerm {
+  kind : String
+  target_name : String
+  coef : Double
+}
+
+// Type aliases
+
+// Traits
