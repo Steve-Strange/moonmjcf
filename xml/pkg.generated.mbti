@@ -1,0 +1,66 @@
+// Generated file, DON'T EDIT IT
+package "Steve-Strange/moonmjcf/xml"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn escape_attr(String) -> String
+
+pub fn normalize_mjcf_float(String) -> String
+
+pub fn parse_bool_mjcf(String) -> Bool raise
+
+pub fn parse_document(String, file? : String) -> XmlElement raise XmlError
+
+pub fn parse_double_mjcf(String) -> Double raise
+
+pub fn parse_doubles(String) -> Array[Double] raise
+
+pub fn parse_ints(String) -> Array[Int32] raise
+
+pub fn serialize_document(XmlElement) -> String
+
+pub fn split_ws(String) -> Array[String]
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub suberror XmlError {
+  SyntaxError(String, SourceSpan)
+}
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub struct SourceSpan {
+  file : String
+  line : Int32
+  col : Int32
+}
+pub fn SourceSpan::format(Self) -> String
+pub fn SourceSpan::new(String, Int32, Int32) -> Self
+pub fn SourceSpan::unknown() -> Self
+
+#derive(Eq, @debug.Debug)
+pub struct XmlAttr {
+  name : String
+  value : String
+  span : SourceSpan
+}
+
+#derive(Eq, @debug.Debug)
+pub struct XmlElement {
+  tag : String
+  attrs : Array[XmlAttr]
+  children : Array[XmlElement]
+  span : SourceSpan
+}
+pub fn XmlElement::attr_map(Self) -> Map[String, String]
+pub fn XmlElement::attr_span(Self, String) -> SourceSpan
+pub fn XmlElement::children_by_tag(Self, String) -> Array[Self]
+pub fn XmlElement::get_attr(Self, String) -> String?
+pub fn XmlElement::new(String, Array[XmlAttr], Array[Self], span? : SourceSpan) -> Self
+
+// Type aliases
+
+// Traits
