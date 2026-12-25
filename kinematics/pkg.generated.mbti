@@ -1,0 +1,58 @@
+// Generated file, DON'T EDIT IT
+package "Steve-Strange/moonmjcf/kinematics"
+
+import {
+  "Steve-Strange/moonmjcf/math3d",
+  "Steve-Strange/moonmjcf/model",
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn forward_kinematics(@model.MjModel, Array[Double]) -> MjData raise
+
+pub fn forward_kinematics_default(@model.MjModel) -> MjData raise
+
+pub fn integrate_pos(@model.MjModel, Array[Double], Array[Double], Double) -> Array[Double] raise
+
+pub fn jac_body(@model.MjModel, MjData, Int32) -> Jacobian raise
+
+pub fn jac_body_com(@model.MjModel, MjData, Int32) -> Jacobian raise
+
+pub fn jac_point(@model.MjModel, MjData, Int32, @math3d.Vec3) -> Jacobian raise
+
+pub fn jac_site(@model.MjModel, MjData, Int32) -> Jacobian raise
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct Jacobian {
+  nv : Int32
+  jacp : Array[Double]
+  jacr : Array[Double]
+}
+pub fn Jacobian::get_p(Self, Int32, Int32) -> Double
+pub fn Jacobian::get_r(Self, Int32, Int32) -> Double
+
+#derive(Eq, @debug.Debug)
+pub(all) struct MjData {
+  qpos : Array[Double]
+  xpos : Array[@math3d.Vec3]
+  xquat : Array[@math3d.Quat]
+  xmat : Array[@math3d.Mat3]
+  xipos : Array[@math3d.Vec3]
+  ximat : Array[@math3d.Mat3]
+  xanchor : Array[@math3d.Vec3]
+  xaxis : Array[@math3d.Vec3]
+  jnt_world_quat : Array[@math3d.Quat]
+  geom_xpos : Array[@math3d.Vec3]
+  geom_xmat : Array[@math3d.Mat3]
+  site_xpos : Array[@math3d.Vec3]
+  site_xmat : Array[@math3d.Mat3]
+  subtree_mass : Array[Double]
+  subtree_com : Array[@math3d.Vec3]
+}
+
+// Type aliases
+
+// Traits
