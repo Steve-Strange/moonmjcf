@@ -1,0 +1,7 @@
+import {
+  "Steve-Strange/moonmjcf/xml",
+  "Steve-Strange/moonmjcf/ast",
+  "Steve-Strange/moonmjcf/math3d" @m3,
+  "Steve-Strange/moonmjcf/inertia",
+  "Steve-Strange/moonmjcf/model",
+}
