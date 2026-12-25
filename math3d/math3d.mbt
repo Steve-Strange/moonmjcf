@@ -565,9 +565,9 @@ pub fn Quat::from_zaxis(z_raw : Vec3) -> Quat {
   let v = z_raw.scale(1.0 / zn)
   let z0 = Vec3::unit_z()
   let axis = z0.cross(v)
-  let sin_a = axis.norm()
+  let sin_sq = axis.norm_sq()
   let cos_a = z0.dot(v)
-  if sin_a < 1.0e-14 {
+  if sin_sq < 1.0e-14 {
     if cos_a >= 0.0 {
       Quat::identity()
     } else {
@@ -575,7 +575,7 @@ pub fn Quat::from_zaxis(z_raw : Vec3) -> Quat {
       Quat::from_axis_angle(Vec3::unit_x(), PI)
     }
   } else {
-    let angle = atan2_cr(sin_a, cos_a)
+    let angle = atan2_cr(sin_sq.sqrt(), cos_a)
     Quat::from_axis_angle(axis, angle)
   }
 }
@@ -780,7 +780,7 @@ pub fn jacobi_eigen_sym3(sym : Mat3) -> Eigen3 {
 /// `mass`, center of mass `com`, and 3x3 inertia tensor `inertia_com` about `com`
 /// aligned with the reference frame's axes.
 #derive(Eq, Debug)
-pub struct BodyMassProps {
+pub(all) struct BodyMassProps {
   mass : Double
   com : Vec3
   inertia_com : Mat3

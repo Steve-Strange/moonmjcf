@@ -46,7 +46,7 @@ pub fn to_principal_inertia(BodyMassProps) -> (Double, Vec3, Quat, Vec3)
 
 // Types and methods
 #derive(Eq, @debug.Debug)
-pub struct BodyMassProps {
+pub(all) struct BodyMassProps {
   mass : Double
   com : Vec3
   inertia_com : Mat3

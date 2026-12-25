@@ -1,0 +1,41 @@
+// Generated file, DON'T EDIT IT
+package "Steve-Strange/moonmjcf/inertia"
+
+import {
+  "Steve-Strange/moonmjcf/math3d",
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn apply_inertia_bounds(Double, @math3d.Vec3, Double, Double, Bool) -> (Double, @math3d.Vec3)
+
+pub fn balance_principal_inertia(@math3d.Vec3) -> @math3d.Vec3
+
+pub fn geom_mass_props(PrimitiveKind, @math3d.Vec3, @math3d.Quat, @math3d.Vec3, Double, Double?) -> @math3d.BodyMassProps
+
+pub fn primitive_local_inertia(PrimitiveKind, @math3d.Vec3, Double) -> @math3d.Vec3
+
+pub fn primitive_volume(PrimitiveKind, @math3d.Vec3) -> Double
+
+pub fn satisfies_triangle_inequality(@math3d.Vec3, tol? : Double) -> Bool
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum PrimitiveKind {
+  Plane
+  Sphere
+  Capsule
+  Ellipsoid
+  Cylinder
+  Box
+  Mesh
+  Hfield
+}
+pub fn PrimitiveKind::as_str(Self) -> String
+pub fn PrimitiveKind::parse(String) -> Self raise
+
+// Type aliases
+
+// Traits
