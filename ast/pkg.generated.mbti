@@ -1,0 +1,61 @@
+// Generated file, DON'T EDIT IT
+package "Steve-Strange/moonmjcf/ast"
+
+import {
+  "Steve-Strange/moonmjcf/xml",
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn parse_raw(String, file? : String, includes? : Map[String, String]) -> RawMjcf raise AstError
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub suberror AstError {
+  InvalidRoot(String, @xml.SourceSpan)
+  IncludeNotFound(String, @xml.SourceSpan)
+  IncludeCycle(String, @xml.SourceSpan)
+  XmlFailure(String, @xml.SourceSpan)
+}
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub struct RawDefault {
+  class_name : String
+  element_attrs : Map[String, Map[String, String]]
+  children : Array[RawDefault]
+  span : @xml.SourceSpan
+}
+
+#derive(Eq, @debug.Debug)
+pub struct RawMjcf {
+  model_name : String
+  compiler : RawNode?
+  option : RawNode?
+  defaults : Array[RawDefault]
+  assets : Array[RawNode]
+  worldbody : RawNode?
+  actuators : Array[RawNode]
+  tendons : Array[RawNode]
+  sensors : Array[RawNode]
+  equalities : Array[RawNode]
+  contacts : Array[RawNode]
+  keyframes : Array[RawNode]
+  extra_sections : Array[RawNode]
+  span : @xml.SourceSpan
+}
+
+#derive(Eq, @debug.Debug)
+pub struct RawNode {
+  tag : String
+  attrs : Map[String, String]
+  attr_spans : Map[String, @xml.SourceSpan]
+  children : Array[RawNode]
+  span : @xml.SourceSpan
+}
+pub fn RawNode::attr_span(Self, String) -> @xml.SourceSpan
+pub fn RawNode::get(Self, String) -> String?
+
+// Type aliases
+
+// Traits
