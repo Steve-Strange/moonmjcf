@@ -1,0 +1,31 @@
+// Generated file, DON'T EDIT IT
+package "Steve-Strange/moonmjcf/dynamics"
+
+import {
+  "Steve-Strange/moonmjcf/kinematics",
+  "Steve-Strange/moonmjcf/model",
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn gravity_forces(@model.MjModel, @kinematics.MjData) -> Array[Double] raise
+
+pub fn mass_matrix(@model.MjModel, @kinematics.MjData) -> MassMatrix raise
+
+pub fn rnea_bias(@model.MjModel, @kinematics.MjData, Array[Double]) -> Array[Double] raise
+
+pub fn rnea_inverse_dynamics(@model.MjModel, @kinematics.MjData, Array[Double], Array[Double]) -> Array[Double] raise
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct MassMatrix {
+  nv : Int32
+  data : Array[Double]
+}
+pub fn MassMatrix::get(Self, Int32, Int32) -> Double
+
+// Type aliases
+
+// Traits

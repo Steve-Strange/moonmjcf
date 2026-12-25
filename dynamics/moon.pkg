@@ -1,0 +1,9 @@
+import {
+  "Steve-Strange/moonmjcf/math3d" @m3,
+  "Steve-Strange/moonmjcf/model",
+  "Steve-Strange/moonmjcf/kinematics" @kin,
+}
+
+import {
+  "Steve-Strange/moonmjcf/compiler",
+} for "test"
